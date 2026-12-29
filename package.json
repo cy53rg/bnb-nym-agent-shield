@@ -1,0 +1,74 @@
+{
+  "name": "@meshfront/bnb-nym-agent-shield",
+  "version": "1.0.0",
+  "description": "Fail-closed Nym Mixnet network privacy, post-quantum (NIST FIPS 203/204) security, HTTP 402 (x402) payment guard, Solidity policy registry, and 9-tool MCP server for autonomous AI agents on BNB Smart Chain.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "bnb-nym-agent-shield": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./pq": {
+      "types": "./dist/pq/index.d.ts",
+      "import": "./dist/pq/index.js"
+    },
+    "./nym": {
+      "types": "./dist/nym/transport.d.ts",
+      "import": "./dist/nym/transport.js"
+    }
+  },
+  "files": [
+    "dist",
+    "contracts",
+    "cbom.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/shield.test.mjs",
+    "mcp": "node dist/mcp/server.js",
+    "cli": "node dist/cli/index.js",
+    "check:sol": "node scripts/compile-contract.mjs"
+  },
+  "keywords": [
+    "bnb-chain",
+    "bsc",
+    "nym",
+    "mixnet",
+    "privacy",
+    "post-quantum",
+    "ml-kem",
+    "ml-dsa",
+    "x402",
+    "mcp",
+    "ai-agents",
+    "meshfrontlab"
+  ],
+  "author": "MeshFrontLab (cy53rg)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.4"
+  },
+  "peerDependencies": {
+    "@nymproject/mix-fetch": "^3.1.2"
+  },
+  "peerDependenciesMeta": {
+    "@nymproject/mix-fetch": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  }
+}
