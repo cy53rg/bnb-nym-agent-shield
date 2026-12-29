@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test tests/shield.test.mjs",
+    "test": "npm run build && node --test tests/shield.test.mjs tests/contract.evm.test.mjs",
     "capture:nym": "npm run build && node scripts/capture-live-nym-evidence.mjs",
     "mcp": "node dist/mcp/server.js",
     "cli": "node dist/cli/index.js",
@@ -66,9 +66,12 @@
     }
   },
   "devDependencies": {
+    "@ethereumjs/evm": "^10.2.0",
+    "@ethereumjs/util": "^10.2.0",
     "@types/node": "^22.15.3",
     "solc": "^0.8.28",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "viem": "^2.58.16"
   },
   "optionalDependencies": {
     "@nymproject/mix-fetch": "^3.1.2"

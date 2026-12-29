@@ -1,0 +1,276 @@
+{
+  "capturedAt": "2026-12-29T13:20:22.205Z",
+  "transportMode": "nym-mix-fetch",
+  "rpcEndpoint": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+  "sourceIpComparison": {
+    "echoService": "https://api.ipify.org?format=json",
+    "clearnetSourceIp": "20.169.113.172",
+    "nymMixnetExitIp": "185.254.197.241",
+    "sourceIpChanged": true
+  },
+  "latencyComparisons": [
+    {
+      "flow": "IP Echo (api.ipify.org)",
+      "route": "mixnet",
+      "clearnetMs": 145.5,
+      "mixnetMs": 5285.3,
+      "overheadMs": 5139.8,
+      "overheadRatio": 36.33
+    },
+    {
+      "flow": "BSC Testnet Chain Head (eth_chainId + eth_blockNumber)",
+      "route": "mixnet",
+      "clearnetMs": 319.9,
+      "mixnetMs": 12897.7,
+      "overheadMs": 12577.8,
+      "overheadRatio": 40.32
+    },
+    {
+      "flow": "BSC Testnet Account Preflight (balance + nonce + code + gasPrice)",
+      "route": "mixnet",
+      "clearnetMs": 236.7,
+      "mixnetMs": 12299.2,
+      "overheadMs": 12062.5,
+      "overheadRatio": 51.96
+    },
+    {
+      "flow": "BSC Testnet WBNB Contract Call (eth_call totalSupply)",
+      "route": "mixnet",
+      "clearnetMs": 58.9,
+      "mixnetMs": 1231.3,
+      "overheadMs": 1172.4,
+      "overheadRatio": 20.9
+    }
+  ],
+  "outboundFlowInventory": [
+    {
+      "flow": "Nym directory bootstrap & entry gateway WebSocket (wss://*:9001/)",
+      "destination": "Nym validator API / entry gateway",
+      "route": "clearnet",
+      "exceptionRationale": "Required encrypted transport bootstrap for @nymproject/mix-tunnel to discover topology, register keys, and inject Sphinx packets into the Nym mixnet. Zero BNB RPC payloads or wallet metadata travel on clearnet."
+    },
+    {
+      "flow": "Source IP verification echo (GET https://api.ipify.org?format=json)",
+      "destination": "api.ipify.org",
+      "route": "mixnet",
+      "exceptionRationale": "None (routed over @nymproject/mix-fetch IPR tunnel)."
+    },
+    {
+      "flow": "BSC Testnet chain head (eth_chainId, eth_blockNumber)",
+      "destination": "data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "route": "mixnet",
+      "exceptionRationale": "None (routed over @nymproject/mix-fetch IPR tunnel)."
+    },
+    {
+      "flow": "BSC Testnet account preflight (eth_getBalance, eth_getTransactionCount, eth_getCode, eth_gasPrice)",
+      "destination": "data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "route": "mixnet",
+      "exceptionRationale": "None (routed over @nymproject/mix-fetch IPR tunnel)."
+    },
+    {
+      "flow": "BSC Testnet WBNB contract read (eth_call totalSupply)",
+      "destination": "data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "route": "mixnet",
+      "exceptionRationale": "None (routed over @nymproject/mix-fetch IPR tunnel)."
+    },
+    {
+      "flow": "Unauthorized host egress probe (https://example.com/)",
+      "destination": "example.com",
+      "route": "blocked-fail-closed",
+      "exceptionRationale": "Hard-blocked by allowedHosts egress policy before socket creation."
+    }
+  ],
+  "bypassPreventionProofs": {
+    "unauthorizedHostBlocked": true,
+    "unauthorizedHostError": "Host \"example.com\" is not in mixnet allowedHosts policy",
+    "disconnectedFailClosedBlocked": true,
+    "disconnectedFailClosedError": "Nym Mixnet transport (strict-fail-closed) unavailable; fail-closed guard blocked clearnet fallback to data-seed-prebsc-1-s1.bnbchain.org",
+    "clearnetFallbackCallsObserved": 0
+  },
+  "liveBscTestnetResults": {
+    "chainIdHex": "0x61",
+    "chainIdDec": 97,
+    "blockNumberHex": "0x904c901",
+    "blockNumberDec": 151308545,
+    "wbnbTotalSupplyHex": "0x000000000000000000000000000000000000000000003ae2e5f4e56a54bddda5",
+    "accountPreflight": {
+      "verdict": "PASS",
+      "network": "bsc-testnet",
+      "chainId": 97,
+      "address": "0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5",
+      "balanceWei": "0",
+      "balanceBnb": "0.000000",
+      "nonce": 0,
+      "isContract": false,
+      "codeSizeBytes": 0,
+      "pubkeyExposedOnChain": false,
+      "warnings": []
+    }
+  },
+  "evidenceReport": {
+    "version": "1.1.0",
+    "network": "nym-mixnet",
+    "generatedAt": "2026-12-29T13:20:22.192Z",
+    "tunnelState": "ready",
+    "audit": {
+      "verdict": "PASS",
+      "score": 100,
+      "failClosedEnforced": true,
+      "dnsLeakProtected": true,
+      "cspClearnetBlocked": true,
+      "clearnetLeakCount": 0,
+      "mixnetRoutedCount": 8,
+      "blockedAttemptsCount": 1,
+      "findings": [
+        {
+          "id": "FAIL_CLOSED_GUARD_ACTIVE",
+          "severity": "PASS",
+          "detail": "Fail-closed leak guard is active: direct clearnet fallback is hard-blocked.",
+          "remediation": "Maintain failClosed: true in all production agent deployments."
+        },
+        {
+          "id": "NYM_MIX_FETCH_SPHINX",
+          "severity": "PASS",
+          "detail": "Transport initializes @nymproject/mix-fetch tunnel (setupMixTunnel/createMixFetch) for Sphinx-packetized mixnet routing.",
+          "remediation": "Pin Nym gateway preferences and keep cover traffic active during agent sessions."
+        },
+        {
+          "id": "CSP_LEAK_GUARD_STRICT",
+          "severity": "PASS",
+          "detail": "Browser CSP connect-src restricts direct clearnet RPC egress.",
+          "remediation": "Keep wildcard clearnet origins excluded from connect-src."
+        }
+      ]
+    },
+    "telemetrySummary": {
+      "totalCalls": 9,
+      "mixnetRoutedCalls": 8,
+      "clearnetFallbackCalls": 0,
+      "blockedLeakAttempts": 1,
+      "uniqueRpcMethods": [
+        "eth_blockNumber",
+        "eth_call",
+        "eth_chainId",
+        "eth_getBalance",
+        "eth_getCode",
+        "eth_getTransactionCount",
+        "ip_echo",
+        "unauthorized_egress"
+      ],
+      "avgLatencyMs": 5855
+    },
+    "calls": [
+      {
+        "id": "ac53cc5a559ff3e3",
+        "timestamp": "2026-12-29T13:19:55.728Z",
+        "targetHost": "api.ipify.org",
+        "rpcMethod": "ip_echo",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 5285,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "fe6ca54e012f0c5b",
+        "timestamp": "2026-12-29T13:20:06.412Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_chainId",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 10684,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "c34b302884b42994",
+        "timestamp": "2026-12-29T13:20:08.626Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_blockNumber",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 2214,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "6c53df2e3b877f8f",
+        "timestamp": "2026-12-29T13:20:09.761Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_chainId",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 1135,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "c5d5d39f76b47c7c",
+        "timestamp": "2026-12-29T13:20:18.550Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_getTransactionCount",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 9924,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "bc3ce2bea86b52f0",
+        "timestamp": "2026-12-29T13:20:18.551Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_getBalance",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 9925,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "bc00ea347c4556ec",
+        "timestamp": "2026-12-29T13:20:20.925Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_getCode",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 12299,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "f627f14437ab27c4",
+        "timestamp": "2026-12-29T13:20:22.156Z",
+        "targetHost": "data-seed-prebsc-1-s1.bnbchain.org",
+        "rpcMethod": "eth_call",
+        "route": "nym-mix-fetch",
+        "tunnelState": "ready",
+        "latencyMs": 1231,
+        "jitterAppliedMs": 0,
+        "status": 200
+      },
+      {
+        "id": "3059405db0bc1614",
+        "timestamp": "2026-12-29T13:20:22.156Z",
+        "targetHost": "example.com",
+        "rpcMethod": "unauthorized_egress",
+        "route": "blocked-fail-closed",
+        "latencyMs": 0,
+        "jitterAppliedMs": 0,
+        "blockedReason": "Host \"example.com\" is not in mixnet allowedHosts policy"
+      }
+    ],
+    "evidenceHash": "0x5bba03a82103b6274bfe09d029f3d009bcc1449136307af038c527e5baa6d857",
+    "pqAttestation": {
+      "cryptoVersion": "1",
+      "sigAlg": "Ed25519+ML-DSA-65",
+      "payloadHash": "746aa1c2f9d4a45dd6f78ddfb5d0aa5ac5619e7546fa17b36208caa1d3741c1c",
+      "pqCommitment": "0xe3dd17f92850e0f86c1efdbdcda676492fde317b1397b4602c43a9a743c79c8c",
+      "timestamp": "2026-12-29T13:20:22.193Z",
+      "ed25519PublicKeyDer": "MCowBQYDK2VwAyEAAkBEmpD7ZbCu8NeRVDx17klxkolYsOoXm66GPGMf60I=",
+      "ed25519Signature": "Wd6MP9RYnyj6dlxLLp1Y2znqsKpSCYXDo+o4OHN4nDnYgwDdgxSTdJSC+coJAxGTV4kVSRLndH8W+Ygs3mUTDg==",
+      "mlDsa65PublicKeyDer": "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",
+      "mlDsa65Signature": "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"
+    }
+  },
+  "pqAttestationVerified": true
+}

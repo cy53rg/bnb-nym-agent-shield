@@ -3,7 +3,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-OUT_PATH = r"C:\Users\USER\.gemini\antigravity\scratch\bnb-nym-agent-shield\docs\demo.mp4"
+from pathlib import Path
+
+OUT_PATH = str(Path(__file__).resolve().parent.parent / "docs" / "demo.mp4")
 W, H = 1280, 720
 FPS = 24
 
