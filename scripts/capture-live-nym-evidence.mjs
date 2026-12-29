@@ -6,18 +6,23 @@ const TARGET_ADDRESS = '0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5';
 const OUT_PATH = path.resolve('docs/LIVE_NYM_EVIDENCE.json');
 
 async function main() {
+  const mode = process.env.NYM_MODE === 'nym-socks5' ? 'nym-socks5' : 'nym-mix-fetch';
+  const socksProxyUrl = process.env.NYM_SOCKS5_URL || 'socks5h://127.0.0.1:1080';
+
   const transport = new NymMixnetTransport({
-    mode: 'nym-mix-fetch',
+    mode,
+    socksProxyUrl,
     failClosed: true,
     mixTunnelOpts: {
-      iprAttemptTimeoutMs: 12000,
-      iprMaxAttempts: 12,
-      connectTimeoutMs: 90000,
+      iprAttemptTimeoutMs: 25000,
+      iprMaxAttempts: 8,
+      connectTimeoutMs: 120000,
+      debug: process.env.NYM_DEBUG === '1',
     },
     cspHeader: "default-src 'self'; connect-src 'self' wss://*.nymtech.net;",
   });
 
-  console.log('[capture] Connecting live @nymproject/mix-fetch tunnel...');
+  console.log(`[capture] Connecting live Nym transport (mode=${mode})...`);
   const conn = await transport.connect();
   console.log('[capture] Tunnel connected:', conn);
 
@@ -26,11 +31,9 @@ async function main() {
     transport,
   });
 
-  const [chainId, blockNumber, preflight] = await Promise.all([
-    rpc.call('eth_chainId'),
-    rpc.call('eth_blockNumber'),
-    rpc.preflightAccount(TARGET_ADDRESS, 0n),
-  ]);
+  const chainId = await rpc.call('eth_chainId');
+  const blockNumber = await rpc.call('eth_blockNumber');
+  const preflight = await rpc.preflightAccount(TARGET_ADDRESS, 0n);
 
   const evidence = await transport.generateSignedEvidenceReport();
   const { pqAttestation, ...body } = evidence;
@@ -40,6 +43,7 @@ async function main() {
 
   const artifact = {
     capturedAt: new Date().toISOString(),
+    transportMode: mode,
     rpcEndpoint: rpc.rpcUrl,
     liveBscTestnetResults: {
       chainIdHex: chainId,
@@ -68,6 +72,8 @@ async function main() {
       2,
     ),
   );
+  // Required by @nymproject/mix-tunnel on Node.js because wasmtimer retains pending timers
+  process.exit(0);
 }
 
 main().catch((err) => {

@@ -3,10 +3,10 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const solcPaths = [
-  'solc',
-  'C:/Users/USER/.gemini/antigravity/scratch/celo-preflight/node_modules/solc',
-];
+const solcPaths = ['solc'];
+if (process.env.SOLC_PATH) {
+  solcPaths.push(process.env.SOLC_PATH);
+}
 
 let solc = null;
 for (const p of solcPaths) {

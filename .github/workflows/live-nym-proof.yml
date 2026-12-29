@@ -1,0 +1,46 @@
+name: Live Nym Mixnet Proof
+
+on:
+  workflow_dispatch:
+
+jobs:
+  live-mixnet-bsc-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies and build
+        run: |
+          npm install
+          npm run build
+      - name: Capture live BSC Testnet RPC over @nymproject/mix-fetch
+        env:
+          NYM_MODE: nym-mix-fetch
+          NYM_DEBUG: "1"
+        run: |
+          node scripts/capture-live-nym-evidence.mjs
+      - name: Verify live evidence JSON verdict and PQ signature
+        run: |
+          node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('docs/LIVE_NYM_EVIDENCE.json', 'utf8'));
+            console.log('Chain ID:', data.liveBscTestnetResults.chainIdDec);
+            console.log('BSC Testnet Block:', data.liveBscTestnetResults.blockNumberDec);
+            console.log('Verdict:', data.evidenceReport.audit.verdict, 'Score:', data.evidenceReport.audit.score);
+            console.log('Mixnet Calls:', data.evidenceReport.telemetrySummary.mixnetRoutedCalls);
+            console.log('Clearnet Fallbacks:', data.evidenceReport.telemetrySummary.clearnetFallbackCalls);
+            console.log('PQ Attestation Verified:', data.pqAttestationVerified);
+            if (data.liveBscTestnetResults.chainIdDec !== 97) process.exit(1);
+            if (data.evidenceReport.audit.verdict !== 'PASS') process.exit(1);
+            if (data.evidenceReport.telemetrySummary.mixnetRoutedCalls < 3) process.exit(1);
+            if (data.evidenceReport.telemetrySummary.clearnetFallbackCalls !== 0) process.exit(1);
+            if (!data.pqAttestationVerified) process.exit(1);
+          "
+      - name: Upload live Nym Mixnet evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-nym-mixnet-bsc-evidence
+          path: docs/LIVE_NYM_EVIDENCE.json

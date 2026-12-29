@@ -1,7 +1,7 @@
 {
   "name": "@meshfront/bnb-nym-agent-shield",
   "version": "1.0.0",
-  "description": "Fail-closed Nym Mixnet network privacy, post-quantum (NIST FIPS 203/204) security, HTTP 402 (x402) payment guard, Solidity policy registry, and 9-tool MCP server for autonomous AI agents on BNB Smart Chain.",
+  "description": "Fail-closed Nym Mixnet network privacy, post-quantum (NIST FIPS 203/204) security, HTTP 402 (x402) payment guard, Solidity policy registry, and 8-tool MCP server for autonomous AI agents on BNB Smart Chain.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -67,6 +67,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.3",
+    "solc": "^0.8.28",
     "typescript": "^5.8.3"
   },
   "optionalDependencies": {
