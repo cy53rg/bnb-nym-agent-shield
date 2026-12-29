@@ -65,6 +65,15 @@ export async function runPrivateAgentPayment({
     throw new Error(`No receipt yet for ${step.hash}`);
   }
 
+  /** Gas estimated on a node without the contract yet is far too low and would fail on-chain. */
+  async function waitForCode(address) {
+    for (let i = 0; i < receiptTries; i++) {
+      if ((await rpc.call('eth_getCode', [address, 'latest'])) !== '0x') return;
+      await new Promise((r) => setTimeout(r, pollMs));
+    }
+    throw new Error(`The contract is not visible yet at ${address}`);
+  }
+
   async function broadcast(step) {
     try {
       await rpc.call('eth_sendRawTransaction', [step.raw]);
@@ -76,11 +85,14 @@ export async function runPrivateAgentPayment({
   async function send(name, tx) {
     let step = state.steps[name];
     if (!step) {
+      if (tx.to) await waitForCode(tx.to);
       const request = { from: account.address, ...tx, value: `0x${(tx.value ?? 0n).toString(16)}` };
       const gas = (BigInt(await rpc.call('eth_estimateGas', [request])) * 12n) / 10n;
-      const nonce = Number(await rpc.call('eth_getTransactionCount', [account.address, 'pending']));
+      // RPC nodes can lag behind each other, so never reuse a nonce this launch already signed.
+      const lastNonce = Math.max(-1, ...Object.values(state.steps).map((s) => s.nonce));
+      const nonce = Math.max(lastNonce + 1, Number(await rpc.call('eth_getTransactionCount', [account.address, 'pending'])));
       const raw = await account.signTransaction({ type: 'legacy', chainId: 97, nonce, gas, gasPrice, ...tx });
-      step = { raw, hash: keccak256(raw) };
+      step = { raw, nonce, hash: keccak256(raw) };
       state.steps[name] = step;
       saveState(state);
     }

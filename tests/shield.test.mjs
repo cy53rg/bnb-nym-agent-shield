@@ -444,7 +444,7 @@ describe('Public web page keeps its privacy promise', () => {
     const html = read('index.html');
     const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
     const connect = csp.split(';').find((d) => d.trim().startsWith('connect-src')).trim();
-    assert.equal(connect, "connect-src 'self' https://validator.nymtech.net wss:");
+    assert.equal(connect, "connect-src 'self' https://validator.nymtech.net wss://*:9001");
     assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
     assert.doesNotMatch(html, /\son\w+="/);
   });

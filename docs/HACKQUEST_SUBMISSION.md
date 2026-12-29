@@ -29,7 +29,7 @@ Closes 15 January 2027, 23:59 UTC. Portal: https://www.hackquest.io/hackathons/B
 | Judged on | Weight | What to look at |
 |---|---:|---|
 | Network-flow coverage | 30% | Reads, launch, policy setup, payment and IP check all use one Nym transport. A test replaces the normal `fetch` with one that throws and completes the whole journey. The one direct connection is joining Nym itself. |
-| Routing report | 25% | [`NYM_ROUTING_REPORT.md`](./NYM_ROUTING_REPORT.md): every flow and exception, source address with and without Nym, bypass checks, latency for four flows. Produced by a [public CI run](https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52529228984). |
+| Routing report | 25% | [`ROUTING_FLOWS.md`](./ROUTING_FLOWS.md) lists every flow and every direct exception in the app and the launch command. [`NYM_ROUTING_REPORT.md`](./NYM_ROUTING_REPORT.md) has the signed measurements: source address with and without Nym, bypass checks, latency for four flows. Measured by a [public CI run](https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52529228984). |
 | End-to-end BNB Chain function | 25% | `npm run launch:testnet` launches the guard, sets limits, shows an over-limit payment refused, then pays. Results: `BSC_TESTNET_DEPLOYMENT.json` *(created by the launch)*. |
 | BNB stack use | 20% | BSC Testnet contract, BNB payments, x402 payment checks and an 8-tool MCP server for agents. |
 
@@ -49,9 +49,9 @@ Before recording: close other tabs and downloads, open the app, tick **Light mod
 |---|---|---|
 | 0:00 | Top of the page | "I'm Genesis from MeshFrontLab. When an AI agent uses BNB Chain, its provider learns where it is, when it acts and which wallet it owns. This project hides the agent's location, and stops if it can't." |
 | 0:15 | Tab 1, press **Show the address others see** | "Nym is running inside this page. An outside service sees this address, which is a Nym exit, not mine." |
-| 0:32 | Press **Try to bypass Nym** | "Most privacy tools fail here. If the private route drops, they reconnect directly. I'm forcing a direct request now, and the browser refuses to send it." |
+| 0:32 | Press **Try to bypass Nym** | "If a private route drops, software can quietly reconnect directly. So I'm forcing direct requests now, two different ways, and the browser refuses to send either." |
 | 0:48 | Tab 2, press **Check through Nym** | "This is a live BNB Chain account check over the same private route. It's slower, and the log shows exactly how much." |
 | 1:02 | Tab 4, open **Guarded payment** | "The agent also launched this contract and paid through Nym. The contract limits what it can spend, and a test payment over the limit is refused." |
-| 1:18 | GitHub, routing report | "Every request, exception and delay is in a signed public report. It's open source, and any BNB agent can use it today." |
+| 1:18 | GitHub, routing report | "Every type of request and every exception is listed here, with signed measurements beside it. It's open source, and any BNB agent can use it today." |
 
 If a request is still loading, keep talking and wait. Do not cut to a fake result.

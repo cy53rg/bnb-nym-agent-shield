@@ -61,7 +61,12 @@ async function main() {
   console.log(`Test wallet: ${account.address}`);
   if (LIGHT) console.log('Light mode: still through Nym, but with weaker protection against timing analysis.');
   console.log('Opening the Nym connection. This can take a minute or two...');
-  await transport.connect();
+  await Promise.race([
+    transport.connect(),
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('the entry gateway stopped answering')), 80000);
+    }),
+  ]);
   // Some exits accept a connection but carry no traffic. Find out early and pick another.
   await new BnbMixnetRpcClient({
     network: 'bsc-testnet',

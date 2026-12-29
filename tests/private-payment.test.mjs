@@ -19,15 +19,18 @@ const account = privateKeyToAccount(generatePrivateKey());
 const signingKeys = generateHybridSigningKeys();
 
 /** Fake BSC node reachable only through the injected mixnet fetch. */
-function fakeChain({ chainId = 97, loseBroadcastReply = 0, dropFirst = 0, tamperEvidence = false } = {}) {
+function fakeChain({ chainId = 97, loseBroadcastReply = 0, dropFirst = 0, tamperEvidence = false, staleNonce = false, codeLag = 0 } = {}) {
   const chain = { sent: [], receipts: new Map(), calls: 0 };
   const handle = (method, params) => {
     switch (method) {
       case 'eth_chainId': return `0x${chainId.toString(16)}`;
       case 'eth_getBalance': return '0x2386f26fc10000';
       case 'eth_gasPrice': return '0x5f5e100';
-      case 'eth_estimateGas': return '0x186a0';
-      case 'eth_getTransactionCount': return `0x${chain.sent.length.toString(16)}`;
+      case 'eth_getCode': return codeLag-- > 0 ? '0x' : '0x6000';
+      case 'eth_estimateGas':
+        if (params[0].to && codeLag > 0) return '0x5208'; // what a node without the contract would say
+        return '0x186a0';
+      case 'eth_getTransactionCount': return staleNonce ? '0x0' : `0x${chain.sent.length.toString(16)}`;
       case 'eth_getTransactionReceipt': return chain.receipts.get(params[0]) ?? null;
       case 'eth_sendRawTransaction': {
         const hash = keccak256(params[0]);
@@ -141,6 +144,18 @@ describe('Private agent payment, every request through Nym', () => {
     const out = await runPrivateAgentPayment(setup(chain, { state: saved, saveState }));
     assert.equal(chain.sent.length, 3);
     assert.equal(out.transactions.deploy.hash, chain.sent[0].hash);
+  });
+
+  it('never reuses a nonce when an RPC node lags behind', async () => {
+    const chain = fakeChain({ staleNonce: true });
+    await runPrivateAgentPayment(setup(chain));
+    assert.deepEqual(chain.sent.map((s) => s.tx.nonce ?? 0), [0, 1, 2]);
+  });
+
+  it('waits until the contract is visible before estimating gas', async () => {
+    const chain = fakeChain({ codeLag: 3 });
+    await runPrivateAgentPayment(setup(chain));
+    assert.ok(chain.sent.every((s) => s.tx.gas === 120000n));
   });
 
   it('refuses to sign on any chain except BSC Testnet', async () => {

@@ -1,5 +1,6 @@
 // Every BNB Chain and echo request on this page goes through Nym. There is no direct path:
-// the page CSP blocks other https origins, so a coding mistake here fails instead of leaking.
+// the page CSP allows only this site, the Nym directory and Nym gateways on port 9001,
+// so a coding mistake here fails instead of reaching a BNB Chain provider directly.
 const $ = (id) => document.getElementById(id);
 const RPC = {
   'bsc-testnet': ['https://bsc-testnet-rpc.publicnode.com', 'https://bsc-testnet.drpc.org'],
@@ -8,6 +9,7 @@ const RPC = {
 const ATTEMPTS = 4;
 const TIMEOUT_MS = 40000;
 const PROBE_MS = 35000; // the first request of a session is the slowest, about 20 s
+const JOIN_MS = 80000; // a dropped gateway can otherwise hang for minutes
 const MAX_ROUTES = 4;
 const hash = new URLSearchParams(location.hash.slice(1));
 const sessionLog = [];
@@ -54,7 +56,13 @@ function connectNym() {
     try {
       const nym = await import('./vendor/nym/mix-fetch.js');
       // A fresh client id picks a fresh entry gateway.
-      await nym.setupMixTunnel({ clientId: `web-${crypto.randomUUID()}`, iprAttemptTimeoutMs: 20000, iprMaxAttempts: 4, connectTimeoutMs: 60000, disableCoverTraffic: light, disablePoissonTraffic: light });
+      const join = nym.setupMixTunnel({ clientId: `web-${crypto.randomUUID()}`, iprAttemptTimeoutMs: 20000, iprMaxAttempts: 4, connectTimeoutMs: 60000, disableCoverTraffic: light, disablePoissonTraffic: light });
+      await Promise.race([
+        join,
+        new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('the entry gateway stopped answering')), JOIN_MS);
+        }),
+      ]);
       $('nymStatus').textContent = 'Joined Nym. Checking that this route answers...';
       await probe(nym.mixFetch);
       mixFetch = nym.mixFetch;
@@ -150,28 +158,40 @@ async function showExitIp() {
   }
 }
 
+/** Tries BNB Chain directly over both routes a page has: fetch and WebSocket. */
 async function tryBypass() {
-  const target = RPC['bsc-testnet'][0];
   const t0 = performance.now();
-  let violated = false;
+  const blockedUris = [];
   const onViolation = (e) => {
-    violated ||= e.effectiveDirective === 'connect-src' && target.startsWith(e.blockedURI.replace(/\/$/, ''));
+    if (e.effectiveDirective === 'connect-src') blockedUris.push(e.blockedURI);
   };
   document.addEventListener('securitypolicyviolation', onViolation);
-  let sent = false;
-  try {
-    await fetch(target, { method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' });
-    sent = true;
-  } catch {
-    // Expected: the browser refuses before anything leaves the machine.
-  }
+  const http = RPC['bsc-testnet'][0];
+  const ws = http.replace('https:', 'wss:');
+  const results = await Promise.all([
+    fetch(http, { method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' }).then(() => 'sent', () => 'refused'),
+    new Promise((resolve) => {
+      try {
+        const socket = new WebSocket(ws);
+        socket.onopen = () => {
+          socket.close();
+          resolve('sent');
+        };
+        socket.onerror = () => resolve('refused');
+      } catch {
+        resolve('refused');
+      }
+    }),
+  ]);
   await new Promise((r) => setTimeout(r, 100));
   document.removeEventListener('securitypolicyviolation', onViolation);
-  const blocked = !sent && violated;
-  record({ route: blocked ? 'blocked' : 'direct', ms: Math.round(performance.now() - t0), what: 'deliberate direct BNB request', note: blocked ? 'stopped by the browser CSP' : 'NOT stopped by CSP' });
-  $('nymResult').textContent = blocked
-    ? 'Blocked. This page tried to reach BNB Chain directly and your browser refused to send it.'
-    : 'Warning: the browser policy did not stop this request. Treat this page as leaking.';
+  const stopped = [http, ws].map((url, i) => results[i] === 'refused' && blockedUris.some((u) => u.replace(/\/$/, '') === url));
+  ['fetch', 'WebSocket'].forEach((kind, i) =>
+    record({ route: stopped[i] ? 'blocked' : 'direct', ms: Math.round(performance.now() - t0), what: `deliberate direct BNB request (${kind})`, note: stopped[i] ? 'stopped by the browser CSP' : 'NOT stopped by CSP' }),
+  );
+  $('nymResult').textContent = stopped.every(Boolean)
+    ? 'Blocked, twice. This page tried to reach BNB Chain directly by web request and by WebSocket. Your browser refused to send either.'
+    : 'Warning: the browser policy did not stop every direct request. Treat this page as leaking.';
 }
 
 async function runLiveBscPreflight() {
@@ -293,6 +313,5 @@ on('evidenceRun', generateEvidence);
 setSession('idle');
 runPolicyCheck();
 showDeployment();
-if (location.hash === '#demo') openTab('demo-tab');
 $('nymLight').checked = hash.has('light');
 if (hash.has('nym-route')) connectNym();
