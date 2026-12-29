@@ -1,4 +1,4 @@
-import { NymMixnetTransport } from '../nym/transport.js';
+import { MixnetLeakBlockedError, NymMixnetTransport } from '../nym/transport.js';
 
 export type BnbNetwork = 'bsc-mainnet' | 'bsc-testnet';
 
@@ -49,38 +49,88 @@ export function formatWeiToBnb(wei: bigint): string {
   return `${whole.toString()}.${frac}`;
 }
 
+/** JSON-RPC level error (the node answered). Never retried by the client. */
+export class BnbRpcError extends Error {
+  public readonly code: number;
+  public readonly data?: unknown;
+
+  constructor(method: string, error: { code: number; message: string; data?: unknown }) {
+    super(`BNB RPC error ${error.code} on ${method}: ${error.message}`);
+    this.name = 'BnbRpcError';
+    this.code = error.code;
+    this.data = error.data;
+  }
+}
+
+export interface BnbMixnetRetryPolicy {
+  /** Total tries per call, always through the mixnet. Default: 1. */
+  attempts?: number;
+  /** Abort one try after this many ms. Default: no limit. */
+  timeoutMs?: number;
+  /** Extra RPC endpoints to rotate through on retry. */
+  fallbackRpcUrls?: string[];
+  onRetry?: (info: { method: string; attempt: number; reason: string }) => void;
+}
+
 export class BnbMixnetRpcClient {
   public readonly network: BnbNetwork;
   public readonly rpcUrl: string;
   public readonly expectedChainId: number;
   private readonly transport: NymMixnetTransport;
+  private readonly retry: BnbMixnetRetryPolicy;
+  private urlIndex = 0;
   private nextId = 1;
 
-  constructor(params: { network: BnbNetwork; rpcUrl?: string; transport: NymMixnetTransport }) {
+  constructor(params: {
+    network: BnbNetwork;
+    rpcUrl?: string;
+    transport: NymMixnetTransport;
+    retry?: BnbMixnetRetryPolicy;
+  }) {
     this.network = params.network;
     this.rpcUrl = params.rpcUrl ?? BNB_RPC_DEFAULTS[params.network].rpcUrl;
     this.expectedChainId = BNB_RPC_DEFAULTS[params.network].chainId;
     this.transport = params.transport;
+    this.retry = params.retry ?? {};
   }
 
+  /**
+   * Sends one JSON-RPC call through the mixnet. Transport failures are retried
+   * through the mixnet only. A fail-closed block or a node error is final.
+   */
   public async call<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
+    const urls = [this.rpcUrl, ...(this.retry.fallbackRpcUrls ?? [])];
+    const attempts = Math.max(1, this.retry.attempts ?? 1);
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        return await this.callOnce<T>(urls[this.urlIndex % urls.length], method, params);
+      } catch (err) {
+        if (err instanceof BnbRpcError || err instanceof MixnetLeakBlockedError) throw err;
+        lastError = err;
+        this.urlIndex++; // stay on whichever endpoint answers next
+        if (attempt < attempts) {
+          this.retry.onRetry?.({ method, attempt, reason: err instanceof Error ? err.message : String(err) });
+        }
+      }
+    }
+    throw lastError;
+  }
+
+  private async callOnce<T>(url: string, method: string, params: unknown[]): Promise<T> {
     const id = this.nextId++;
-    const res = await this.transport.fetch(
-      this.rpcUrl,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
-      },
-      method,
-    );
+    const init: RequestInit = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+    };
+    if (this.retry.timeoutMs) init.signal = AbortSignal.timeout(this.retry.timeoutMs);
+    const res = await this.transport.fetch(url, init, method);
     if (!res.ok) {
       throw new Error(`BNB RPC HTTP ${res.status} on ${method}`);
     }
-    const json = (await res.json()) as { result?: T; error?: { code: number; message: string } };
-    if (json.error) {
-      throw new Error(`BNB RPC error ${json.error.code} on ${method}: ${json.error.message}`);
-    }
+    const json = (await res.json()) as { result?: T; error?: { code: number; message: string; data?: unknown } };
+    if (json.error) throw new BnbRpcError(method, json.error);
     return json.result as T;
   }
 

@@ -144,6 +144,9 @@ async function main() {
     Boolean(mixnetIpFlow.result) &&
     clearnetIpFlow.result !== mixnetIpFlow.result;
 
+  // Outside CI the clearnet address is the operator's own. Never write it to a public file.
+  const publicClearnetIp = process.env.GITHUB_ACTIONS ? clearnetIpFlow.result : 'redacted (local run)';
+
   const latencyComparisons = [
     {
       flow: 'IP Echo (api.ipify.org)',
@@ -225,7 +228,7 @@ async function main() {
     rpcEndpoint: rpc.rpcUrl,
     sourceIpComparison: {
       echoService: IP_ECHO_URL,
-      clearnetSourceIp: clearnetIpFlow.result,
+      clearnetSourceIp: publicClearnetIp,
       nymMixnetExitIp: mixnetIpFlow.result,
       sourceIpChanged,
     },
@@ -273,7 +276,7 @@ async function main() {
     '',
     '| Measurement | Echo Endpoint | Observed Source IP | Result |',
     '|---|---|---|---|',
-    `| Direct Clearnet Baseline | \`${IP_ECHO_URL}\` | \`${clearnetIpFlow.result}\` | Exposed runner IP |`,
+    `| Direct Clearnet Baseline | \`${IP_ECHO_URL}\` | \`${publicClearnetIp}\` | Exposed runner IP |`,
     `| Live Nym Mixnet (\`@nymproject/mix-fetch\`) | \`${IP_ECHO_URL}\` | \`${mixnetIpFlow.result}\` | Nym Exit IPR IP (masked) |`,
     `| **Source IP Changed?** | | **\`${sourceIpChanged}\`** | **${sourceIpChanged ? 'PASS: Origin IP hidden from remote endpoint' : 'FAIL'}** |`,
     '',

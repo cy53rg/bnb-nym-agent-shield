@@ -310,6 +310,19 @@ export function generateHybridSigningKeys(): HybridSigningKeyPair {
   };
 }
 
+/** SHA3-256 commitment to the real public keys, for `pqPublicKeyCommitment` on-chain. */
+export function hybridPublicKeyCommitment(keys: {
+  ed25519PublicKeyDer: string;
+  mlDsa65PublicKeyDer?: string;
+}): string {
+  return `0x${sha3Hex(
+    canonicalStringify({
+      ed25519PublicKeyDer: keys.ed25519PublicKeyDer,
+      mlDsa65PublicKeyDer: keys.mlDsa65PublicKeyDer ?? null,
+    }),
+  )}`;
+}
+
 export function signHybridAttestation(
   payload: unknown,
   keys: HybridSigningKeyPair,

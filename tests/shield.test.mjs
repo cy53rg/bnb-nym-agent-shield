@@ -436,3 +436,21 @@ describe('BNB x402 Payment Guard, Replay Protection & MCP E2E', () => {
     await client.close();
   });
 });
+
+describe('Public web page keeps its privacy promise', () => {
+  const read = (p) => fs.readFileSync(new URL(`../docs/${p}`, import.meta.url), 'utf8');
+
+  it('ships a CSP that blocks direct BNB RPC and has no inline script', () => {
+    const html = read('index.html');
+    const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+    const connect = csp.split(';').find((d) => d.trim().startsWith('connect-src')).trim();
+    assert.equal(connect, "connect-src 'self' https://validator.nymtech.net wss:");
+    assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+    assert.doesNotMatch(html, /\son\w+="/);
+  });
+
+  it('serves the pinned Nym build with no other code changes', async () => {
+    const { FILES, render } = await import('../scripts/vendor-nym-browser.mjs');
+    for (const [name, src] of FILES) assert.ok(read(`vendor/nym/${name}`) === render(src), `${name} differs`);
+  });
+});

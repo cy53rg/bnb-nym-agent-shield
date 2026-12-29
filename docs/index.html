@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://validator.nymtech.net wss:; base-uri 'none'; form-action 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>bnb-nym-agent-shield | Fail-Closed Nym Mixnet &amp; Post-Quantum Agent Guard for BNB Chain</title>
 <style>
@@ -123,6 +124,10 @@
     width: 100%; border-radius: 12px; border: 1px solid var(--border);
     background: #04070c; margin-top: 12px;
   }
+  .grid-2 > *, .hero > * { min-width: 0; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  [hidden] { display: none !important; }
+  pre { max-width: 100%; overflow-x: auto; }
   .footer {
     margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--border);
     display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
@@ -142,7 +147,7 @@
       </div>
     </div>
     <nav class="nav-links">
-      <a class="btn" href="#demo" onclick="openTab('demo-tab')">Watch 40s Demo</a>
+      <a class="btn" href="#demo" data-tab="demo-tab">Watch 40s Demo</a>
       <a class="btn" href="https://github.com/cy53rg/bnb-nym-agent-shield" target="_blank" rel="noopener">GitHub Repo</a>
       <a class="btn btn-primary" href="https://github.com/cy53rg/bnb-nym-agent-shield/blob/main/cbom.json" target="_blank" rel="noopener">CycloneDX 1.6 CBOM</a>
     </nav>
@@ -155,7 +160,7 @@
         <span class="pill gold">BNB Smart Chain (56 / 97)</span>
         <span class="pill cyan">NIST FIPS 203 / 204 PQ</span>
       </div>
-      <h2>Zero Clearnet Leaks for Autonomous BNB Chain AI Agents</h2>
+      <h2>Private BNB Chain access for AI agents, or no access at all</h2>
       <p>
         Routes BNB Smart Chain JSON-RPC calls and HTTP 402 (x402) agent payments through the Nym Mixnet
         with a fail-closed clearnet leak guard, remote-DNS enforcement (<code>socks5h://</code>),
@@ -163,9 +168,9 @@
         <code>Ed25519+ML-DSA-65</code>) signed Routing Evidence Reports.
       </p>
       <div class="nav-links">
-        <button class="btn btn-primary" onclick="runPrivacyAudit()">Run Mixnet Leak Audit</button>
-        <button class="btn" onclick="openTab('bnb-tab')">Inspect Live BSC RPC</button>
-        <button class="btn" onclick="openTab('evidence-tab')">Generate Evidence Report</button>
+        <button class="btn btn-primary" data-tab="nym-tab">Try it live through Nym</button>
+        <button class="btn" data-tab="bnb-tab">Check a BNB account</button>
+        <button class="btn" data-tab="contract-tab">See the spending guard</button>
       </div>
     </div>
     <div class="card">
@@ -221,24 +226,51 @@
       </div>
       <div class="metric">
         <div class="k">EVM &amp; Native PQ Tests</div>
-        <div class="v mint" style="font-size:14.5px;">16 / 16 PASS (@ethereumjs/evm)</div>
+        <div class="v mint" style="font-size:14.5px;">25 / 25 PASS (@ethereumjs/evm)</div>
       </div>
     </div>
   </section>
 
   <div class="tabs">
-    <button class="tab active" data-tab="audit-tab" onclick="openTab('audit-tab')">1. Nym Leak Guard Auditor</button>
-    <button class="tab" data-tab="bnb-tab" onclick="openTab('bnb-tab')">2. Live BSC Preflight &amp; PQ Score</button>
-    <button class="tab" data-tab="evidence-tab" onclick="openTab('evidence-tab')">3. Routing Evidence &amp; x402</button>
-    <button class="tab" data-tab="contract-tab" onclick="openTab('contract-tab')">4. Solidity Guard Vault</button>
-    <button class="tab" data-tab="demo-tab" onclick="openTab('demo-tab')">5. Playable Demo</button>
+    <button class="tab active" data-tab="nym-tab">1. Live Nym Session</button>
+    <button class="tab" data-tab="bnb-tab">2. BNB Account Check</button>
+    <button class="tab" data-tab="evidence-tab">3. Routing Evidence &amp; x402</button>
+    <button class="tab" data-tab="contract-tab">4. Solidity Guard Vault</button>
+    <button class="tab" data-tab="demo-tab">5. Playable Demo</button>
+    <button class="tab" data-tab="audit-tab">6. Settings Check</button>
   </div>
 
-  <!-- TAB 1: NYM LEAK GUARD AUDITOR -->
-  <section id="audit-tab" class="panel active">
+  <!-- TAB 1: LIVE NYM SESSION -->
+  <section id="nym-tab" class="panel active">
     <div class="grid-2">
       <div class="card">
-        <h3 style="margin-top:0;">Configure Agent Network Surface</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <h3 style="margin:0;">Live Nym session in this browser</h3>
+          <span id="nymBadge" class="badge WARN">NOT CONNECTED</span>
+        </div>
+        <p id="nymStatus" style="color:var(--muted); font-size:13.5px;" role="status">Connect to send real requests through the Nym mixnet from this page. Your browser downloads the Nym client first (about 6.5 MB).</p>
+        <div class="nav-links">
+          <button class="btn btn-primary" id="nymConnect">Connect to Nym</button>
+          <button class="btn" id="nymIp" data-needs-nym disabled>Show the address others see</button>
+          <button class="btn" id="nymBypass">Try to bypass Nym</button>
+        </div>
+        <label class="check-row" style="margin-top:12px;"><input type="checkbox" id="nymLight" /> Light mode for slow connections. Still uses Nym, but without padding traffic, so timing analysis is easier.</label>
+        <pre id="nymResult" aria-live="polite">Results appear here.</pre>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Request log</h3>
+        <p id="nymCounts" style="color:var(--muted); font-size:13.5px;">No requests yet.</p>
+        <pre id="nymLog">Every request this page makes to an outside service is listed here.</pre>
+        <p style="color:var(--muted); font-size:12.5px;">Joining Nym itself needs a direct, encrypted connection to a Nym entry point. No BNB data travels on it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: SETTINGS CHECK -->
+  <section id="audit-tab" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;">Check an agent's network settings</h3>
         <label for="nymMode">Transport Mode</label>
         <select id="nymMode">
           <option value="nym-mix-fetch">@nymproject/mix-fetch (Sphinx Mixnet)</option>
@@ -256,15 +288,15 @@
         <label class="check-row"><input type="checkbox" id="simulateLeak" /> Simulate 1 accidental clearnet RPC fallback</label>
 
         <div style="margin-top:14px;">
-          <button class="btn btn-primary" onclick="runPrivacyAudit()">Evaluate Leak Surface</button>
+          <button class="btn btn-primary" id="auditRun">Check settings</button>
         </div>
       </div>
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h3 style="margin:0;">Deterministic Privacy Verdict</h3>
+          <h3 style="margin:0;">Settings verdict (simulator)</h3>
           <span id="auditBadge" class="badge PASS">PASS (100/100)</span>
         </div>
-        <pre id="auditOut">Click "Evaluate Leak Surface" to inspect leak-guard score and findings.</pre>
+        <pre id="auditOut">This tab scores settings. It does not send or measure traffic.</pre>
       </div>
     </div>
   </section>
@@ -281,10 +313,9 @@
         </select>
         <label for="bscAddr">Target EOA or Contract Address</label>
         <input id="bscAddr" value="0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5" />
-        <label class="check-row"><input type="checkbox" id="pqMixnet" checked /> Routes RPC through Nym Mixnet (fail-closed)</label>
-        <label class="check-row"><input type="checkbox" id="pqAnchor" checked /> Anchors 32-byte PQ commitments on-chain</label>
+        <p style="color:var(--muted); font-size:13px;">Sent through Nym only. Connect in tab 1 first; without a connection nothing is sent.</p>
         <div style="margin-top:14px;">
-          <button class="btn btn-primary" onclick="runLiveBscPreflight()">Query Live BSC RPC &amp; Score PQ</button>
+          <button class="btn btn-primary" id="bscRun">Check through Nym</button>
         </div>
       </div>
       <div class="card">
@@ -292,7 +323,7 @@
           <h3 style="margin:0;">Preflight &amp; Post-Quantum Report</h3>
           <span id="bscBadge" class="badge PASS">READY</span>
         </div>
-        <pre id="bscOut">Queries live public BNB Smart Chain JSON-RPC (eth_chainId, eth_getBalance, eth_getTransactionCount, eth_getCode) and computes secp256k1 pubkey exposure + PQ migration score.</pre>
+        <pre id="bscOut">Reads the balance, activity and code of an address, then scores how ready it is for quantum-safe signing.</pre>
       </div>
     </div>
   </section>
@@ -301,7 +332,7 @@
   <section id="evidence-tab" class="panel">
     <div class="grid-2">
       <div class="card">
-        <h3 style="margin-top:0;">x402 Challenge &amp; Nym Evidence Generator</h3>
+        <h3 style="margin-top:0;">x402 payment request and session evidence</h3>
         <label for="x402Res">Protected API Resource</label>
         <input id="x402Res" value="/api/v1/private-bsc-oracle" />
         <label for="x402Recip">Merchant / Agent Recipient (BNB Chain)</label>
@@ -309,18 +340,23 @@
         <label for="x402Wei">Amount (Wei)</label>
         <input id="x402Wei" value="1000000000000000" />
         <div style="margin-top:14px;">
-          <button class="btn btn-primary" onclick="generateEvidence()">Generate x402 + SHA-256 Commitment</button>
+          <button class="btn btn-primary" id="evidenceRun">Create payment request</button>
         </div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0;">Verifiable Artifact &amp; HTTP Header Budget</h3>
-        <pre id="evidenceOut">Click "Generate x402 + SHA-256 Commitment" to inspect a verifiable x402-bnb-nym challenge and compact 32-byte X-PQ-Commitment / X-Mixnet-Evidence header preview.</pre>
+        <h3 style="margin-top:0;">Result</h3>
+        <pre id="evidenceOut">Creates a payment request and, if this page has used Nym, a hash of its real request log.</pre>
       </div>
     </div>
   </section>
 
   <!-- TAB 4: SOLIDITY VAULT -->
   <section id="contract-tab" class="panel">
+    <div class="card" id="deployCard" hidden style="margin-bottom:16px;">
+      <h3 style="margin-top:0;">Live on BSC Testnet</h3>
+      <p id="deployText" style="color:var(--muted); font-size:13.5px;"></p>
+      <div class="nav-links" id="deployLinks"></div>
+    </div>
     <div class="card">
       <h3 style="margin-top:0;">BnbPrivateAgentGuard.sol (Solidity 0.8.28)</h3>
       <p style="color:var(--muted); font-size:13.5px;">
@@ -370,152 +406,6 @@ function executeGuardedPayment(
   </footer>
 </div>
 
-<script>
-function openTab(id) {
-  document.querySelectorAll('.panel').forEach((el) => el.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach((el) => el.classList.remove('active'));
-  const panel = document.getElementById(id);
-  if (panel) panel.classList.add('active');
-  const btn = document.querySelector(`.tab[data-tab="${id}"]`);
-  if (btn) btn.classList.add('active');
-}
-
-function runPrivacyAudit() {
-  const mode = document.getElementById('nymMode').value;
-  const socks = document.getElementById('socksUrl').value.trim();
-  const csp = document.getElementById('cspInput').value.trim();
-  const failClosed = document.getElementById('failClosed').checked;
-  const simulateLeak = document.getElementById('simulateLeak').checked;
-
-  let score = 100;
-  const findings = [];
-  if (!failClosed) {
-    score -= 40;
-    findings.push({ id: 'FAIL_OPEN_CLEARNET_RISK', severity: 'FAIL', detail: 'Silent clearnet fallback enabled; agent IP can leak.' });
-  } else {
-    findings.push({ id: 'FAIL_CLOSED_GUARD_ACTIVE', severity: 'PASS', detail: 'Direct clearnet fallback is hard-blocked.' });
-  }
-  if (mode === 'nym-socks5' && !socks.startsWith('socks5h://')) {
-    score -= 30;
-    findings.push({ id: 'LOCAL_DNS_LEAK_RISK', severity: 'FAIL', detail: 'Use socks5h:// to prevent local OS DNS leaks.' });
-  }
-  const lowCsp = csp.toLowerCase();
-  if (lowCsp.includes('connect-src') && !lowCsp.includes('connect-src *') && !lowCsp.includes('connect-src https:')) {
-    findings.push({ id: 'CSP_LEAK_GUARD_STRICT', severity: 'PASS', detail: 'CSP connect-src restricts direct clearnet RPC egress.' });
-  } else {
-    score -= 15;
-    findings.push({ id: 'CSP_PERMISSIVE_CONNECT_SRC', severity: 'WARN', detail: 'Restrict CSP connect-src to self and Nym gateway wss:// origins.' });
-  }
-  if (simulateLeak) {
-    score -= 50;
-    findings.push({ id: 'OBSERVED_CLEARNET_LEAK', severity: 'FAIL', detail: '1 clearnet fallback request detected in session log.' });
-  }
-  score = Math.max(0, Math.min(100, score));
-  const hasFail = findings.some((f) => f.severity === 'FAIL');
-  const verdict = hasFail || score < 60 ? 'FAIL' : score < 85 ? 'WARN' : 'PASS';
-  const badge = document.getElementById('auditBadge');
-  badge.className = `badge ${verdict}`;
-  badge.textContent = `${verdict} (${score}/100)`;
-  document.getElementById('auditOut').textContent = JSON.stringify({
-    verdict, score, mode, failClosed, clearnetLeakCount: simulateLeak ? 1 : 0, findings,
-  }, null, 2);
-}
-
-async function runLiveBscPreflight() {
-  const net = document.getElementById('bscNet').value;
-  const addr = document.getElementById('bscAddr').value.trim();
-  const routesViaNym = document.getElementById('pqMixnet').checked;
-  const anchorsPq = document.getElementById('pqAnchor').checked;
-  const rpcUrl = net === 'bsc-mainnet'
-    ? 'https://bsc-dataseed.bnbchain.org'
-    : 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
-  const out = document.getElementById('bscOut');
-  const badge = document.getElementById('bscBadge');
-  out.textContent = 'Querying live BNB Smart Chain JSON-RPC...';
-
-  const rpc = async (method, params) => {
-    const r = await fetch(rpcUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    });
-    const j = await r.json();
-    if (j.error) throw new Error(j.error.message);
-    return j.result;
-  };
-
-  try {
-    const [chainHex, balHex, nonceHex, codeHex] = await Promise.all([
-      rpc('eth_chainId', []),
-      rpc('eth_getBalance', [addr, 'latest']),
-      rpc('eth_getTransactionCount', [addr, 'latest']),
-      rpc('eth_getCode', [addr, 'latest']),
-    ]);
-    const chainId = parseInt(chainHex, 16);
-    const wei = BigInt(balHex);
-    const bnb = (Number(wei / 10n ** 12n) / 1e6).toFixed(6);
-    const nonce = parseInt(nonceHex, 16);
-    const isContract = codeHex && codeHex !== '0x' && codeHex.length > 2;
-    let pqScore = 100;
-    const notes = [];
-    if (!isContract && nonce > 0) { pqScore -= 35; notes.push('EOA nonce > 0: raw secp256k1 pubkey exposed on-chain.'); }
-    if (!isContract) { pqScore -= 15; notes.push('Adopt ERC-4337 / EIP-7932 smart-account agility.'); }
-    if (!anchorsPq) { pqScore -= 20; notes.push('Enable 32-byte X-PQ-Commitment anchoring.'); }
-    if (!routesViaNym) { pqScore -= 25; notes.push('Enforce Nym Mixnet fail-closed routing.'); }
-    const verdict = !routesViaNym || pqScore < 50 ? 'FAIL' : pqScore < 85 ? 'WARN' : 'PASS';
-    badge.className = `badge ${verdict}`;
-    badge.textContent = `${verdict} (${pqScore}/100)`;
-    out.textContent = JSON.stringify({
-      network: net, chainId, address: addr, balanceBnb: bnb, nonce, isContract,
-      pqReadiness: { verdict, score: pqScore, notes },
-    }, null, 2);
-  } catch (e) {
-    badge.className = 'badge WARN';
-    badge.textContent = 'RPC ERROR';
-    out.textContent = `Live RPC error: ${e.message}`;
-  }
-}
-
-async function sha256Hex(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function generateEvidence() {
-  const resource = document.getElementById('x402Res').value.trim();
-  const recipient = document.getElementById('x402Recip').value.trim();
-  const amountWei = document.getElementById('x402Wei').value.trim();
-  const challenge = {
-    scheme: 'x402-bnb-nym',
-    cryptoVersion: '1',
-    network: 'bsc-testnet',
-    chainId: 97,
-    resource,
-    recipient,
-    amountWei,
-    requireMixnetRoute: true,
-    generatedAt: new Date().toISOString(),
-  };
-  const commitment = '0x' + await sha256Hex(JSON.stringify(challenge));
-  const evidenceHash = '0x' + await sha256Hex('nym-mixnet:clearnetLeaks=0:' + commitment);
-  const headerPreview = `X-PQ-Commitment: ${commitment}\nX-Mixnet-Evidence: ${evidenceHash}`;
-  document.getElementById('evidenceOut').textContent = JSON.stringify({
-    challenge,
-    headers: {
-      'X-PQ-Commitment': commitment,
-      'X-Mixnet-Evidence': evidenceHash,
-      totalHeaderBytes: headerPreview.length,
-      within8KBProxyLimit: headerPreview.length < 8192,
-    },
-    onChainGuardArgs: {
-      pqCommitment: commitment,
-      mixnetEvidenceHash: evidenceHash,
-    },
-  }, null, 2);
-}
-
-runPrivacyAudit();
-if (window.location.hash === '#demo') openTab('demo-tab');
-</script>
+<script type="module" src="./app.js"></script>
 </body>
 </html>

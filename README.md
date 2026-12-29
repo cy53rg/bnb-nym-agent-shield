@@ -4,7 +4,7 @@
 
 Built by **MeshFrontLab** (`cy53rg`) for the **BNB Chain Privacy Hackathon** (Nym Track: *Network Privacy for Wallets, Apps and Agents*).
 
-- **Live Interactive Workbench:** https://cy53rg.github.io/bnb-nym-agent-shield/
+- **Live app (runs the Nym client in your browser):** https://cy53rg.github.io/bnb-nym-agent-shield/
 - **Verified Live Nym Routing Report (4-Flow Benchmarks + IP Masking):** [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)
 - **Signed Live Mixnet Evidence JSON (`Ed25519+ML-DSA-65`):** [`docs/LIVE_NYM_EVIDENCE.json`](./docs/LIVE_NYM_EVIDENCE.json)
 - **Public Reproducible Live Mixnet Run (GitHub Actions):** https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52529228984
@@ -34,6 +34,21 @@ Captured on a clean Ubuntu Node 24 runner via [`.github/workflows/live-nym-proof
 | BSC Testnet WBNB Contract Read (`eth_call totalSupply`) | 58.9 | 1,231.3 | +1,172.4 ms (20.90x) |
 
 See the complete 4-part Nym Track Routing Report (including clearnet bootstrap exception rationale and bypass-prevention negative proofs) in [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md).
+
+## Private Launch and Payment on BSC Testnet
+
+`npm run launch:testnet` runs one full agent journey with every request routed through Nym:
+
+1. Creates a test wallet outside this repo on first run and prints only its address. Fund it with test BNB, then run the command again.
+2. Launches `BnbPrivateAgentGuard`, then registers spending limits and a commitment to the agent's real `Ed25519` and `ML-DSA-65` public keys.
+3. Confirms with `eth_call` that the live contract refuses an over-limit payment.
+4. Pays, anchoring the hash of the signed routing report, and checks that the on-chain event matches it.
+
+Transactions are signed locally and saved before broadcast. If a Nym session drops, a new one resumes the same signed transaction, so a payment is not sent twice. The command refuses to sign on any chain except BSC Testnet (`97`).
+
+**Slow connection?** Nym's padding traffic can fill a slow uplink until requests time out. `npm run launch:testnet -- --light` turns the padding off. Requests still go through the mixnet, but timing analysis becomes easier. Light mode is never enabled automatically and is recorded in the output file.
+
+**What this does not hide:** amounts and addresses remain public on BNB Chain. The contract checks that a routing hash is present; it cannot prove on-chain that Nym was used.
 
 ## Architecture & Key Capabilities
 
@@ -89,7 +104,7 @@ Every security artifact in `bnb-nym-agent-shield` is versioned (`cryptoVersion: 
 
 - **HNDL Defense:** Sensitive agent logs and mixnet routing telemetry are encrypted with hybrid `X25519+ML-KEM-768` + `HKDF-SHA-256` + `AES-256-GCM` with algorithm headers bound via AAD to block downgrade attacks.
 - **Hybrid Attestations Within Transport Budgets:** Full `Ed25519+ML-DSA-65` envelopes (~4.7 KB) are carried in JSON response bodies or detached evidence artifacts, while HTTP headers and `BnbPrivateAgentGuard.sol` on-chain calldata carry fixed 32-byte `SHA3-256` commitments (`X-PQ-Commitment`), staying well within 8 KB proxy header ceilings and low EVM gas budgets.
-- **CI Verification:** Automated Node 24 test suite (`16/16` passing, failing loudly if native `ML-KEM-768` or `ML-DSA-65` is missing) verifies fail-closed clearnet blocking, zero-traffic evidence rejection, real RFC 1928 `socks5h://` (`ATYP=0x03`) tunneling, DNS-leak rejection, valid hybrid KEM/DSA round-trips, independent classical and PQ tamper rejection, downgrade rejection, atomic cross-restart replay rejection, InMemoryTransport MCP E2E execution, and **real `@ethereumjs/evm` bytecode execution of `BnbPrivateAgentGuard.sol`** (proving anti-front-running self-registration, recipient allowlist enforcement, mandatory PQ + mixnet commitments, nonce replay blocking, and true sliding 24-hour rolling spend window across midnight UTC).
+- **CI Verification:** Automated Node 24 test suite (`25/25` passing, failing loudly if native `ML-KEM-768` or `ML-DSA-65` is missing) verifies fail-closed clearnet blocking, zero-traffic evidence rejection, real RFC 1928 `socks5h://` (`ATYP=0x03`) tunneling, DNS-leak rejection, valid hybrid KEM/DSA round-trips, independent classical and PQ tamper rejection, downgrade rejection, atomic cross-restart replay rejection, InMemoryTransport MCP E2E execution, and **real `@ethereumjs/evm` bytecode execution of `BnbPrivateAgentGuard.sol`** (proving anti-front-running self-registration, recipient allowlist enforcement, mandatory PQ + mixnet commitments, nonce replay blocking, and true sliding 24-hour rolling spend window across midnight UTC).
 
 ## License
 

@@ -46,7 +46,7 @@ export interface MixnetCallLog {
   timestamp: string;
   targetHost: string;
   rpcMethod?: string;
-  route: 'nym-mix-fetch' | 'nym-socks5' | 'clearnet-fallback' | 'blocked-fail-closed';
+  route: 'nym-mix-fetch' | 'nym-socks5' | 'nym-failed' | 'clearnet-fallback' | 'blocked-fail-closed';
   tunnelState?: string;
   latencyMs: number;
   jitterAppliedMs: number;
@@ -84,6 +84,7 @@ export interface SignedMixnetEvidenceReport {
     mixnetRoutedCalls: number;
     clearnetFallbackCalls: number;
     blockedLeakAttempts: number;
+    failedMixnetCalls: number;
     uniqueRpcMethods: string[];
     avgLatencyMs: number;
   };
@@ -354,7 +355,23 @@ export class NymMixnetTransport {
     if (this.config.mode === 'nym-mix-fetch') {
       const mixFn = await this.resolveMixFetch();
       if (mixFn) {
-        const res = await mixFn(url, init);
+        let res: Response;
+        try {
+          res = await mixFn(url, init);
+        } catch (err) {
+          // Record the failed try, then surface it. There is no clearnet path from here.
+          this.logs.push({
+            id,
+            timestamp: new Date().toISOString(),
+            targetHost: parsed.hostname,
+            rpcMethod,
+            route: 'nym-failed',
+            latencyMs: Date.now() - started,
+            jitterAppliedMs,
+            blockedReason: err instanceof Error ? err.message : String(err),
+          });
+          throw err;
+        }
         const tunnelState = await this.getTunnelState();
         this.logs.push({
           id,
@@ -487,6 +504,7 @@ export class NymMixnetTransport {
         mixnetRoutedCalls,
         clearnetFallbackCalls,
         blockedLeakAttempts,
+        failedMixnetCalls: this.logs.filter((l) => l.route === 'nym-failed').length,
         uniqueRpcMethods,
         avgLatencyMs,
       },
