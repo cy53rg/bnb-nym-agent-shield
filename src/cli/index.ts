@@ -94,15 +94,26 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'evidence-report') {
+    const live = args.includes('--live');
+    const netIdx = args.indexOf('--network');
+    const network = (netIdx >= 0 ? args[netIdx + 1] : 'bsc-testnet') as BnbNetwork;
     const transport = new NymMixnetTransport({
       mode: 'nym-mix-fetch',
       failClosed: true,
       cspHeader: "default-src 'self'; connect-src 'self' wss://*.nymtech.net;",
     });
+    if (live) {
+      const { BnbMixnetRpcClient } = await import('../bnb/preflight.js');
+      const rpc = new BnbMixnetRpcClient({ network, transport });
+      await rpc.call('eth_chainId');
+      await rpc.call('eth_blockNumber');
+      await transport.disconnect();
+    }
     const keys = generateHybridSigningKeys();
-    const report = transport.generateSignedEvidenceReport(keys);
+    const report = await transport.generateSignedEvidenceReport(keys);
     const budget = checkPqPayloadBudget(report.pqAttestation);
     console.log(JSON.stringify({ report, budget }, null, 2));
+    process.exitCode = report.audit.verdict === 'FAIL' ? 1 : 0;
     return;
   }
 

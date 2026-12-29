@@ -64,7 +64,7 @@ export function createBnbNymMcpServer(options?: {
     'Generate a post-quantum signed Nym Mixnet Routing Evidence Report proving mixnet coverage and zero clearnet fallback.',
     {},
     async () => {
-      const report = defaultTransport.generateSignedEvidenceReport(signingKeys);
+      const report = await defaultTransport.generateSignedEvidenceReport(signingKeys);
       const budget = checkPqPayloadBudget(report.pqAttestation);
       return {
         content: [{ type: 'text', text: JSON.stringify({ report, payloadBudget: budget }, null, 2) }],

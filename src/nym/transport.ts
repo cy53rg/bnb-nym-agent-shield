@@ -5,19 +5,32 @@ import {
   generateHybridSigningKeys,
   signHybridAttestation,
 } from '../pq/index.js';
+import { fetchViaSocks5h } from './socks5.js';
 
 export type NymTransportMode = 'nym-mix-fetch' | 'nym-socks5' | 'strict-fail-closed';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+export interface NymMixFetchModule {
+  createMixFetch: (opts?: Record<string, unknown>) => Promise<FetchLike>;
+  setupMixTunnel: (opts?: Record<string, unknown>) => Promise<void>;
+  disconnectMixTunnel: () => Promise<void>;
+  getTunnelState: () => Promise<string> | string;
+  mixFetch: FetchLike;
+}
+
 export interface NymMixnetConfig {
   mode: NymTransportMode;
   /** Strictly forbid falling back to clearnet fetch when Nym is unavailable. Default: true. */
   failClosed?: boolean;
-  /** Optional pre-configured Nym mixFetch function from @nymproject/mix-fetch. */
+  /** Optional options forwarded to @nymproject/mix-fetch setupMixTunnel / createMixFetch. */
+  mixTunnelOpts?: Record<string, unknown>;
+  /** Optional pre-configured Nym mixFetch function (e.g., for deterministic unit tests). */
   mixFetchFn?: FetchLike;
   /** Optional Nym SOCKS5 proxy URL (MUST use socks5h:// to avoid local DNS leakage). */
   socks5ProxyUrl?: string;
+  /** Optional timeout for SOCKS5h requests in ms. Default: 30000. */
+  socks5TimeoutMs?: number;
   /** Optional random cover-timing jitter window in milliseconds to resist timing correlation. */
   jitterMs?: number;
   /** Optional explicit allowlist of RPC / API hostnames reachable through the mixnet. */
@@ -34,6 +47,7 @@ export interface MixnetCallLog {
   targetHost: string;
   rpcMethod?: string;
   route: 'nym-mix-fetch' | 'nym-socks5' | 'clearnet-fallback' | 'blocked-fail-closed';
+  tunnelState?: string;
   latencyMs: number;
   jitterAppliedMs: number;
   status?: number;
@@ -60,9 +74,10 @@ export interface MixnetPrivacyAuditReport {
 }
 
 export interface SignedMixnetEvidenceReport {
-  version: '1.0.0';
+  version: '1.1.0';
   network: 'nym-mixnet';
   generatedAt: string;
+  tunnelState: string;
   audit: MixnetPrivacyAuditReport;
   telemetrySummary: {
     totalCalls: number;
@@ -72,6 +87,7 @@ export interface SignedMixnetEvidenceReport {
     uniqueRpcMethods: string[];
     avgLatencyMs: number;
   };
+  calls: MixnetCallLog[];
   evidenceHash: string;
   pqAttestation: HybridAttestationReceipt;
 }
@@ -94,9 +110,11 @@ function sleep(ms: number): Promise<void> {
 export function auditMixnetLeakSurface(
   config: NymMixnetConfig,
   callLogs: MixnetCallLog[] = [],
+  options?: { requireObservedTraffic?: boolean },
 ): MixnetPrivacyAuditReport {
   const findings: MixnetPrivacyAuditFinding[] = [];
   let score = 100;
+  const requireObservedTraffic = options?.requireObservedTraffic === true;
 
   const failClosed = config.failClosed !== false;
   if (!failClosed) {
@@ -132,15 +150,15 @@ export function auditMixnetLeakSurface(
       findings.push({
         id: 'REMOTE_DNS_SOCKS5H',
         severity: 'PASS',
-        detail: 'Nym SOCKS5 uses socks5h:// remote DNS resolution to prevent local DNS leaks.',
+        detail: 'Nym SOCKS5 uses RFC 1928 ATYP=0x03 (socks5h://) remote DNS resolution to prevent local DNS leaks.',
         remediation: 'Verify local OS resolver is blocked for RPC domains at firewall level.',
       });
     }
   } else if (config.mode === 'nym-mix-fetch') {
     findings.push({
-      id: 'NYM_MIX_FETCH_SPHYNX',
+      id: 'NYM_MIX_FETCH_SPHINX',
       severity: 'PASS',
-      detail: 'Transport targets @nymproject/mix-fetch Sphinx-packetized multi-hop mixnet routing.',
+      detail: 'Transport initializes @nymproject/mix-fetch tunnel (setupMixTunnel/createMixFetch) for Sphinx-packetized mixnet routing.',
       remediation: 'Pin Nym gateway preferences and keep cover traffic active during agent sessions.',
     });
   }
@@ -194,6 +212,16 @@ export function auditMixnetLeakSurface(
     });
   }
 
+  if (requireObservedTraffic && mixnetRoutedCount === 0) {
+    score -= 60;
+    findings.push({
+      id: 'NO_MIXNET_TRAFFIC_OBSERVED',
+      severity: 'FAIL',
+      detail: 'Zero mixnet-routed requests were recorded. A routing evidence report cannot pass without observed mixnet traffic.',
+      remediation: 'Establish the Nym tunnel via connect() and execute at least one live RPC call before generating evidence.',
+    });
+  }
+
   const finalScore = Math.max(0, Math.min(100, score));
   const hasFail = findings.some((f) => f.severity === 'FAIL');
   const verdict: 'PASS' | 'WARN' | 'FAIL' = hasFail || finalScore < 60 ? 'FAIL' : finalScore < 85 ? 'WARN' : 'PASS';
@@ -216,6 +244,8 @@ export class NymMixnetTransport {
     Omit<NymMixnetConfig, 'mode' | 'failClosed' | 'jitterMs'>;
   private readonly logs: MixnetCallLog[] = [];
   private cachedMixFetch: FetchLike | null = null;
+  private nymModule: NymMixFetchModule | null = null;
+  private tunnelConnected = false;
 
   constructor(config: NymMixnetConfig) {
     this.config = {
@@ -225,23 +255,69 @@ export class NymMixnetTransport {
     };
     if (config.mixFetchFn) {
       this.cachedMixFetch = config.mixFetchFn;
+      this.tunnelConnected = true;
     }
   }
 
+  /**
+   * Explicitly initializes the @nymproject/mix-fetch tunnel via createMixFetch() / setupMixTunnel().
+   * Required before sending live requests through the Nym mixnet.
+   */
+  public async connect(): Promise<{ connected: boolean; tunnelState: string }> {
+    if (this.cachedMixFetch && this.tunnelConnected) {
+      return { connected: true, tunnelState: await this.getTunnelState() };
+    }
+    if (this.config.mode !== 'nym-mix-fetch') {
+      return { connected: false, tunnelState: `mode:${this.config.mode}` };
+    }
+    const nymPkg = '@nymproject/mix-fetch';
+    const mod = (await import(nymPkg)) as unknown as NymMixFetchModule;
+    this.nymModule = mod;
+    if (typeof mod.createMixFetch === 'function') {
+      this.cachedMixFetch = await mod.createMixFetch(this.config.mixTunnelOpts);
+    } else if (typeof mod.setupMixTunnel === 'function' && typeof mod.mixFetch === 'function') {
+      await mod.setupMixTunnel(this.config.mixTunnelOpts);
+      this.cachedMixFetch = mod.mixFetch;
+    } else {
+      throw new Error('@nymproject/mix-fetch does not export createMixFetch or setupMixTunnel');
+    }
+    this.tunnelConnected = true;
+    return { connected: true, tunnelState: await this.getTunnelState() };
+  }
+
+  public async disconnect(): Promise<void> {
+    if (this.nymModule && typeof this.nymModule.disconnectMixTunnel === 'function') {
+      await this.nymModule.disconnectMixTunnel();
+    }
+    this.tunnelConnected = false;
+    if (!this.config.mixFetchFn) {
+      this.cachedMixFetch = null;
+    }
+  }
+
+  public async getTunnelState(): Promise<string> {
+    if (this.nymModule && typeof this.nymModule.getTunnelState === 'function') {
+      try {
+        const raw = (await this.nymModule.getTunnelState()) as unknown;
+        if (raw && typeof raw === 'object' && 'state' in raw) {
+          return String((raw as { state: unknown }).state);
+        }
+        return String(raw);
+      } catch {
+        return 'unknown';
+      }
+    }
+    if (this.config.mixFetchFn) return 'injected-test-tunnel';
+    if (this.config.mode === 'nym-socks5') return this.config.socks5ProxyUrl ? 'socks5h-configured' : 'unconfigured';
+    return 'disconnected';
+  }
+
   private async resolveMixFetch(): Promise<FetchLike | null> {
-    if (this.cachedMixFetch) return this.cachedMixFetch;
+    if (this.cachedMixFetch && this.tunnelConnected) return this.cachedMixFetch;
     if (this.config.mode !== 'nym-mix-fetch') return null;
     try {
-      const nymPkg = '@nymproject/mix-fetch';
-      const mod = (await import(nymPkg)) as unknown as {
-        mixFetch?: FetchLike;
-        default?: { mixFetch?: FetchLike };
-      };
-      const fn = mod.mixFetch ?? mod.default?.mixFetch ?? null;
-      if (fn) {
-        this.cachedMixFetch = fn;
-      }
-      return fn;
+      await this.connect();
+      return this.cachedMixFetch;
     } catch {
       return null;
     }
@@ -279,12 +355,14 @@ export class NymMixnetTransport {
       const mixFn = await this.resolveMixFetch();
       if (mixFn) {
         const res = await mixFn(url, init);
+        const tunnelState = await this.getTunnelState();
         this.logs.push({
           id,
           timestamp: new Date().toISOString(),
           targetHost: parsed.hostname,
           rpcMethod,
           route: 'nym-mix-fetch',
+          tunnelState,
           latencyMs: Date.now() - started,
           jitterAppliedMs,
           status: res.status,
@@ -309,19 +387,35 @@ export class NymMixnetTransport {
         });
         throw new MixnetLeakBlockedError(reason, url);
       }
-      if (this.cachedMixFetch) {
-        const res = await this.cachedMixFetch(url, init);
+      try {
+        const res = await fetchViaSocks5h(proxy, url, init, this.config.socks5TimeoutMs ?? 30000);
         this.logs.push({
           id,
           timestamp: new Date().toISOString(),
           targetHost: parsed.hostname,
           rpcMethod,
           route: 'nym-socks5',
+          tunnelState: 'socks5h-connected',
           latencyMs: Date.now() - started,
           jitterAppliedMs,
           status: res.status,
         });
         return res;
+      } catch (err) {
+        if (this.config.failClosed) {
+          const reason = `SOCKS5h tunnel failed (${err instanceof Error ? err.message : String(err)}); fail-closed guard blocked clearnet fallback to ${parsed.hostname}`;
+          this.logs.push({
+            id,
+            timestamp: new Date().toISOString(),
+            targetHost: parsed.hostname,
+            rpcMethod,
+            route: 'blocked-fail-closed',
+            latencyMs: Date.now() - started,
+            jitterAppliedMs,
+            blockedReason: reason,
+          });
+          throw new MixnetLeakBlockedError(reason, url);
+        }
       }
     }
 
@@ -360,13 +454,15 @@ export class NymMixnetTransport {
     return [...this.logs];
   }
 
-  public audit(): MixnetPrivacyAuditReport {
-    return auditMixnetLeakSurface(this.config, this.logs);
+  public audit(options?: { requireObservedTraffic?: boolean }): MixnetPrivacyAuditReport {
+    return auditMixnetLeakSurface(this.config, this.logs, options);
   }
 
-  public generateSignedEvidenceReport(keys?: HybridSigningKeyPair): SignedMixnetEvidenceReport {
+  public async generateSignedEvidenceReport(keys?: HybridSigningKeyPair): Promise<SignedMixnetEvidenceReport> {
     const signingKeys = keys ?? generateHybridSigningKeys();
-    const audit = this.audit();
+    // Evidence reports ALWAYS require real observed mixnet traffic (0 calls -> FAIL).
+    const audit = this.audit({ requireObservedTraffic: true });
+    const tunnelState = await this.getTunnelState();
     const totalCalls = this.logs.length;
     const mixnetRoutedCalls = audit.mixnetRoutedCount;
     const clearnetFallbackCalls = audit.clearnetLeakCount;
@@ -381,9 +477,10 @@ export class NymMixnetTransport {
 
     const generatedAt = new Date().toISOString();
     const body = {
-      version: '1.0.0' as const,
+      version: '1.1.0' as const,
       network: 'nym-mixnet' as const,
       generatedAt,
+      tunnelState,
       audit,
       telemetrySummary: {
         totalCalls,
@@ -393,6 +490,7 @@ export class NymMixnetTransport {
         uniqueRpcMethods,
         avgLatencyMs,
       },
+      calls: this.getCallLogs(),
     };
     const evidenceHash = `0x${crypto.createHash('sha3-256').update(JSON.stringify(body)).digest('hex')}`;
     const pqAttestation = signHybridAttestation({ ...body, evidenceHash }, signingKeys);

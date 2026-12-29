@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -32,7 +34,7 @@ function jsonResponse(body, status = 200) {
   });
 }
 
-describe('Nym Mixnet Fail-Closed Leak Guard & Routing Evidence', () => {
+describe('Nym Mixnet Fail-Closed Leak Guard, Real RFC 1928 SOCKS5h & Routing Evidence', () => {
   it('hard-blocks clearnet fallback when Nym mixnet is unavailable in failClosed mode', async () => {
     const transport = new NymMixnetTransport({
       mode: 'strict-fail-closed',
@@ -53,6 +55,18 @@ describe('Nym Mixnet Fail-Closed Leak Guard & Routing Evidence', () => {
     assert.equal(audit.clearnetLeakCount, 0);
     assert.equal(audit.blockedAttemptsCount, 1);
     assert.equal(audit.failClosedEnforced, true);
+  });
+
+  it('FAILS evidence reports when zero mixnet traffic has been observed', async () => {
+    const transport = new NymMixnetTransport({
+      mode: 'nym-mix-fetch',
+      failClosed: true,
+      cspHeader: "default-src 'self'; connect-src 'self' wss://*.nymtech.net;",
+    });
+    const report = await transport.generateSignedEvidenceReport();
+    assert.equal(report.telemetrySummary.mixnetRoutedCalls, 0);
+    assert.equal(report.audit.verdict, 'FAIL');
+    assert.ok(report.audit.findings.some((f) => f.id === 'NO_MIXNET_TRAFFIC_OBSERVED'));
   });
 
   it('routes BSC JSON-RPC via Nym mixFetch and emits a PQ-signed Routing Evidence Report with zero leaks', async () => {
@@ -82,7 +96,7 @@ describe('Nym Mixnet Fail-Closed Leak Guard & Routing Evidence', () => {
     assert.equal(preflight.balanceBnb, '1.000000');
     assert.equal(preflight.pubkeyExposedOnChain, true);
 
-    const evidence = transport.generateSignedEvidenceReport();
+    const evidence = await transport.generateSignedEvidenceReport();
     assert.equal(evidence.audit.verdict, 'PASS');
     assert.equal(evidence.telemetrySummary.mixnetRoutedCalls, 4);
     assert.equal(evidence.telemetrySummary.clearnetFallbackCalls, 0);
@@ -90,6 +104,81 @@ describe('Nym Mixnet Fail-Closed Leak Guard & Routing Evidence', () => {
 
     const { pqAttestation, ...body } = evidence;
     assert.equal(verifyHybridAttestation(body, pqAttestation).valid, true);
+  });
+
+  it('performs real RFC 1928 SOCKS5h ATYP=0x03 (remote DNS) handshake and HTTP tunneling', async () => {
+    const targetServer = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        const parsed = JSON.parse(raw || '{}');
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: parsed.id ?? 1, result: '0x61' }));
+      });
+    });
+    await new Promise((r) => targetServer.listen(0, '127.0.0.1', r));
+    const targetPort = targetServer.address().port;
+
+    let observedAtyp = -1;
+    let observedHost = '';
+    const socksServer = net.createServer((client) => {
+      let stage = 0;
+      let upstream = null;
+      client.on('data', (chunk) => {
+        if (stage === 0) {
+          assert.equal(chunk[0], 0x05);
+          client.write(Buffer.from([0x05, 0x00]));
+          stage = 1;
+          return;
+        }
+        if (stage === 1) {
+          assert.equal(chunk[0], 0x05);
+          assert.equal(chunk[1], 0x01); // CONNECT
+          observedAtyp = chunk[3];
+          const hostLen = chunk[4];
+          observedHost = chunk.subarray(5, 5 + hostLen).toString('utf8');
+          const port = chunk.readUInt16BE(5 + hostLen);
+          upstream = net.connect({ host: '127.0.0.1', port }, () => {
+            client.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 0]));
+            stage = 2;
+          });
+          upstream.on('data', (d) => client.write(d));
+          upstream.on('end', () => client.end());
+          return;
+        }
+        if (stage === 2 && upstream) {
+          upstream.write(chunk);
+        }
+      });
+    });
+    await new Promise((r) => socksServer.listen(0, '127.0.0.1', r));
+    const socksPort = socksServer.address().port;
+
+    try {
+      const transport = new NymMixnetTransport({
+        mode: 'nym-socks5',
+        failClosed: true,
+        socks5ProxyUrl: `socks5h://127.0.0.1:${socksPort}`,
+        cspHeader: "default-src 'self'; connect-src 'self' wss://*.nymtech.net;",
+      });
+      const rpc = new BnbMixnetRpcClient({
+        network: 'bsc-testnet',
+        rpcUrl: `http://bsc-remote-dns.test:${targetPort}`,
+        transport,
+      });
+      const chainId = await rpc.call('eth_chainId');
+      assert.equal(chainId, '0x61');
+      assert.equal(observedAtyp, 0x03); // RFC 1928 DOMAINNAME (remote DNS!)
+      assert.equal(observedHost, 'bsc-remote-dns.test');
+
+      const evidence = await transport.generateSignedEvidenceReport();
+      assert.equal(evidence.audit.verdict, 'PASS');
+      assert.equal(evidence.telemetrySummary.mixnetRoutedCalls, 1);
+      assert.equal(evidence.telemetrySummary.clearnetFallbackCalls, 0);
+    } finally {
+      socksServer.close();
+      targetServer.close();
+    }
   });
 
   it('flags local DNS leak risk when SOCKS5 omits remote DNS (socks5:// instead of socks5h://)', async () => {
@@ -127,9 +216,10 @@ describe('Nym Mixnet Fail-Closed Leak Guard & Routing Evidence', () => {
 });
 
 describe('Post-Quantum Security (NIST FIPS 203/204 + WOTS Fallback + Budget)', () => {
-  it('round-trips X25519+ML-KEM-768 HNDL encryption and rejects tamper and downgrade', () => {
+  it('round-trips native X25519+ML-KEM-768 HNDL encryption and rejects tamper and downgrade', () => {
     const caps = detectPqCapabilities();
-    if (!caps.nativeMlKem768) return;
+    assert.equal(caps.nativeMlKem768, true, 'Node 24.7+ with OpenSSL 3.5+ native ML-KEM-768 is required');
+    assert.equal(caps.nativeMlDsa65, true, 'Node 24.7+ with OpenSSL 3.5+ native ML-DSA-65 is required');
 
     const kemKeys = generateHybridKemKeys();
     const secretLog = JSON.stringify({ agent: '0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5', tx: '0xabc' });
@@ -137,13 +227,11 @@ describe('Post-Quantum Security (NIST FIPS 203/204 + WOTS Fallback + Budget)', (
     const decrypted = decryptHybridHndl(env, kemKeys.x25519PrivateKeyDer, kemKeys.mlKem768PrivateKeyDer);
     assert.equal(decrypted.toString('utf8'), secretLog);
 
-    // Tamper ciphertext
     const tampered = { ...env, ciphertext: Buffer.from('corrupted').toString('base64') };
     assert.throws(() =>
       decryptHybridHndl(tampered, kemKeys.x25519PrivateKeyDer, kemKeys.mlKem768PrivateKeyDer),
     );
 
-    // Downgrade algorithm header
     const downgraded = { ...env, header: { ...env.header, kemAlg: 'X25519-only' } };
     assert.throws(
       () => decryptHybridHndl(downgraded, kemKeys.x25519PrivateKeyDer, kemKeys.mlKem768PrivateKeyDer),
@@ -153,27 +241,21 @@ describe('Post-Quantum Security (NIST FIPS 203/204 + WOTS Fallback + Budget)', (
 
   it('signs and verifies hybrid Ed25519+ML-DSA-65 receipts, rejects independent tampering, and checks 8KB header budget', () => {
     const keys = generateHybridSigningKeys();
+    assert.equal(keys.sigAlg, 'Ed25519+ML-DSA-65');
     const payload = { orderId: 'bnb-001', amountWei: '1000000000000000' };
     const receipt = signHybridAttestation(payload, keys);
 
     assert.equal(verifyHybridAttestation(payload, receipt).valid, true);
     assert.equal(verifyHybridAttestation({ ...payload, amountWei: '2' }, receipt).valid, false);
 
-    // Independent classical tamper
     const badEd = { ...receipt, ed25519Signature: Buffer.alloc(64, 7).toString('base64') };
     assert.equal(verifyHybridAttestation(payload, badEd).valid, false);
 
-    // Independent PQ tamper
-    if (receipt.mlDsa65Signature) {
-      const badMlDsa = { ...receipt, mlDsa65Signature: Buffer.alloc(128, 9).toString('base64') };
-      assert.equal(verifyHybridAttestation(payload, badMlDsa).valid, false);
-    }
+    const badMlDsa = { ...receipt, mlDsa65Signature: Buffer.alloc(128, 9).toString('base64') };
+    assert.equal(verifyHybridAttestation(payload, badMlDsa).valid, false);
 
-    // Downgrade stripping PQ signature
-    if (receipt.sigAlg === 'Ed25519+ML-DSA-65') {
-      const stripped = { ...receipt, mlDsa65Signature: undefined };
-      assert.equal(verifyHybridAttestation(payload, stripped).valid, false);
-    }
+    const stripped = { ...receipt, mlDsa65Signature: undefined };
+    assert.equal(verifyHybridAttestation(payload, stripped).valid, false);
 
     const budget = checkPqPayloadBudget(receipt);
     assert.equal(budget.fitsHttpHeader8KB, true);
@@ -274,7 +356,6 @@ describe('BNB x402 Payment Guard, Replay Protection & MCP E2E', () => {
     assert.equal(first.verified, true);
     assert.match(first.pqCommitment, /^0x[0-9a-f]{64}$/);
 
-    // Simulate process restart with new FileReplayStore instance
     const store2 = new FileReplayStore(replayFile);
     const second = await verifyBnbX402Payment({ rpc, challenge, txHash, replayStore: store2, signingKeys: keys });
     assert.equal(second.verified, false);
@@ -346,8 +427,10 @@ describe('BNB x402 Payment Guard, Replay Protection & MCP E2E', () => {
     });
     assert.equal(JSON.parse(auditCall.content[0].text).verdict, 'PASS');
 
+    // Zero calls recorded on fresh server -> evidence report MUST FAIL honestly!
     const reportCall = await client.callTool({ name: 'bnb_nym_routing_report', arguments: {} });
     const parsedReport = JSON.parse(reportCall.content[0].text);
+    assert.equal(parsedReport.report.audit.verdict, 'FAIL');
     assert.equal(parsedReport.payloadBudget.fitsHttpHeader8KB, true);
 
     await client.close();

@@ -291,28 +291,26 @@
     <div class="card">
       <h3 style="margin-top:0;">BnbPrivateAgentGuard.sol (Solidity 0.8.28)</h3>
       <p style="color:var(--muted); font-size:13.5px;">
-        Non-custodial spend-cap, rolling 24h allowance, allowlist, replay-safe nonce, and 32-byte commitment registry.
+        Non-custodial spend-cap, true sliding 24-hour rolling spend ledger (<code>rollingSpentLast24h</code>), anti-front-running self-registration (<code>registerPolicy</code>), recipient allowlist, replay-safe nonce, and 32-byte commitment registry.
         Raw NIST FIPS 204 ML-DSA-65 signatures (3,309 B) stay off-chain to preserve gas efficiency while anchoring
         <code>bytes32 pqCommitment</code> and <code>bytes32 mixnetEvidenceHash</code> atomically with each agent payment.
       </p>
-      <pre>function executeGuardedPayment(
+      <pre>function registerPolicy(
+    address owner,
+    uint256 maxPerTxWei,
+    uint256 dailyLimitWei,
+    bool requireMixnetEvidence,
+    bool requirePqCommitment,
+    bytes32 pqPublicKeyCommitment
+) external; // msg.sender == agent (prevents policy front-running)
+
+function executeGuardedPayment(
     address payable recipient,
     uint64 expectedNonce,
     bytes32 pqCommitment,
     bytes32 mixnetEvidenceHash,
     bytes32 resourceHash
-) external payable returns (bytes32 receiptId);
-
-event AgentPaymentAnchored(
-    bytes32 indexed receiptId,
-    address indexed agent,
-    address indexed recipient,
-    uint256 amountWei,
-    uint64 nonce,
-    bytes32 pqCommitment,
-    bytes32 mixnetEvidenceHash,
-    bytes32 resourceHash
-);</pre>
+) external payable returns (bytes32 receiptId);</pre>
     </div>
   </section>
 

@@ -20,12 +20,12 @@ Autonomous AI agents interacting with BNB Smart Chain (reading balances, simulat
 
 | Layer | Implementation | Security Guarantee |
 | - | - | - |
-| **Nym Mixnet Transport** | `src/nym/transport.ts` (`NymMixnetTransport`) | Routes BSC JSON-RPC & x402 calls through `@nymproject/mix-fetch` (Sphinx-packetized mixnet) or `socks5h://` remote-DNS proxy with optional cover-timing jitter and host allowlists |
-| **Fail-Closed Leak Guard** | `MixnetLeakBlockedError`, `auditMixnetLeakSurface` | Refuses silent clearnet fallback by default (`failClosed: true`), flags local DNS leaks, audits browser CSP `connect-src` headers, and logs every blocked egress attempt |
-| **Signed Routing Evidence** | `generateSignedEvidenceReport()` | Emits verifiable JSON proof of mixnet coverage, zero clearnet leaks, and hybrid PQ co-signatures (`Ed25519+ML-DSA-65`) |
+| **Nym Mixnet Transport** | `src/nym/transport.ts`, `src/nym/socks5.ts` | Calls `@nymproject/mix-fetch` `createMixFetch()` / `setupMixTunnel()` / `disconnectMixTunnel()` for live Sphinx-packetized mixnet routing, plus a real RFC 1928 `socks5h://` (`ATYP=0x03` remote DNS) TCP/TLS client |
+| **Fail-Closed Leak Guard** | `MixnetLeakBlockedError`, `auditMixnetLeakSurface` | Refuses silent clearnet fallback by default (`failClosed: true`), rejects `socks5://` local DNS leaks, audits browser CSP `connect-src`, and FAILS any evidence report with `0` observed mixnet calls (`NO_MIXNET_TRAFFIC_OBSERVED`) |
+| **Signed Routing Evidence** | `generateSignedEvidenceReport()` | Emits verifiable JSON proof of live mixnet tunnel state, per-call routing telemetry, zero clearnet leaks, and hybrid PQ co-signatures (`Ed25519+ML-DSA-65`) |
 | **BNB Preflight & x402 Guard** | `src/bnb/preflight.ts`, `src/x402/index.ts` | Live BSC Mainnet (`56`) / Testnet (`97`) account & bytecode preflight, `createBnbX402Challenge`, `verifyBnbX402Payment`, atomic crash-safe `FileReplayStore`, TOCTOU concurrent lock, and cross-resource `memoTag` binding |
 | **Post-Quantum Security** | `src/pq/index.ts`, `cbom.json` | Native NIST FIPS 203 (`X25519+ML-KEM-768` + `AES-256-GCM`) HNDL envelope encryption, hybrid NIST FIPS 204 (`Ed25519+ML-DSA-65`) + zero-dep `WOTS-SHA3-256` fallback, compact 32-byte `X-PQ-Commitment` HTTP headers, and deterministic BNB PQ readiness scoring (`PASS / WARN / FAIL`) |
-| **On-Chain Policy Vault** | `contracts/BnbPrivateAgentGuard.sol` | Enforces per-tx caps, rolling 24h limits, recipient allowlists, replay-safe nonces, and anchors 32-byte `pqCommitment` + `mixnetEvidenceHash` on-chain (Solidity 0.8.28) |
+| **On-Chain Policy Vault** | `contracts/BnbPrivateAgentGuard.sol` | Anti-front-running agent self-registration (`registerPolicy`), true sliding 24-hour rolling spend ledger (`rollingSpentLast24h`), per-tx caps, recipient allowlists, replay-safe nonces, and 32-byte `pqCommitment` + `mixnetEvidenceHash` anchoring (Solidity 0.8.28) |
 | **8-Tool stdio MCP Server** | `src/mcp/server.ts` | Plug-and-play tools for Claude Desktop, Cursor, and autonomous agent frameworks |
 
 ## MCP Tools (8)
@@ -57,8 +57,8 @@ node dist/cli/index.js audit-privacy --mode nym-mix-fetch
 # Audit BNB Smart Chain post-quantum readiness
 node dist/cli/index.js pq-readiness 0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5 --chain bsc-testnet --nonce 2
 
-# Generate a signed Nym Mixnet Routing Evidence Report
-node dist/cli/index.js evidence-report
+# Generate a live Nym Mixnet Routing Evidence Report against BSC Testnet (0-call reports fail)
+node dist/cli/index.js evidence-report --live --network bsc-testnet
 
 # Generate an HTTP 402 BNB + Nym payment challenge
 node dist/cli/index.js x402-challenge /api/v1/oracle 0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5 1000000000000000
@@ -70,7 +70,7 @@ Every security artifact in `bnb-nym-agent-shield` is versioned (`cryptoVersion: 
 
 - **HNDL Defense:** Sensitive agent logs and mixnet routing telemetry are encrypted with hybrid `X25519+ML-KEM-768` + `HKDF-SHA-256` + `AES-256-GCM` with algorithm headers bound via AAD to block downgrade attacks.
 - **Hybrid Attestations Within Transport Budgets:** Full `Ed25519+ML-DSA-65` envelopes (~4.7 KB) are carried in JSON response bodies or detached evidence artifacts, while HTTP headers and `BnbPrivateAgentGuard.sol` on-chain calldata carry fixed 32-byte `SHA3-256` commitments (`X-PQ-Commitment`), staying well within 8 KB proxy header ceilings and low EVM gas budgets.
-- **CI Verification:** Automated Vitest tests verify fail-closed clearnet blocking, DNS-leak rejection, valid hybrid KEM/DSA round-trips, independent classical and PQ tamper rejection, downgrade rejection, atomic cross-restart replay rejection, and InMemoryTransport MCP E2E execution.
+- **CI Verification:** Automated Node 24 test suite (`13/13` passing, failing loudly if native `ML-KEM-768` or `ML-DSA-65` is missing) verifies fail-closed clearnet blocking, zero-traffic evidence rejection, real RFC 1928 `socks5h://` (`ATYP=0x03`) tunneling, DNS-leak rejection, valid hybrid KEM/DSA round-trips, independent classical and PQ tamper rejection, downgrade rejection, atomic cross-restart replay rejection, and InMemoryTransport MCP E2E execution.
 
 ## License
 

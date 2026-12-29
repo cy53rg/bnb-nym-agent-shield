@@ -32,6 +32,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test tests/shield.test.mjs",
+    "capture:nym": "npm run build && node scripts/capture-live-nym-evidence.mjs",
     "mcp": "node dist/mcp/server.js",
     "cli": "node dist/cli/index.js",
     "check:sol": "node scripts/compile-contract.mjs"
@@ -59,9 +60,6 @@
     "@modelcontextprotocol/sdk": "^1.12.1",
     "zod": "^3.24.4"
   },
-  "peerDependencies": {
-    "@nymproject/mix-fetch": "^3.1.2"
-  },
   "peerDependenciesMeta": {
     "@nymproject/mix-fetch": {
       "optional": true
@@ -70,5 +68,8 @@
   "devDependencies": {
     "@types/node": "^22.15.3",
     "typescript": "^5.8.3"
+  },
+  "optionalDependencies": {
+    "@nymproject/mix-fetch": "^3.1.2"
   }
 }
