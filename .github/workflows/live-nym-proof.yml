@@ -22,25 +22,35 @@ jobs:
           NYM_DEBUG: "1"
         run: |
           node scripts/capture-live-nym-evidence.mjs
-      - name: Verify live evidence JSON verdict and PQ signature
+      - name: Verify live evidence JSON verdict, source IP masking, 4-flow latency, and PQ signature
         run: |
           node -e "
             const fs = require('fs');
             const data = JSON.parse(fs.readFileSync('docs/LIVE_NYM_EVIDENCE.json', 'utf8'));
+            console.log('Clearnet IP:', data.sourceIpComparison.clearnetSourceIp);
+            console.log('Nym Mixnet Exit IP:', data.sourceIpComparison.nymMixnetExitIp);
+            console.log('Source IP Changed:', data.sourceIpComparison.sourceIpChanged);
             console.log('Chain ID:', data.liveBscTestnetResults.chainIdDec);
             console.log('BSC Testnet Block:', data.liveBscTestnetResults.blockNumberDec);
             console.log('Verdict:', data.evidenceReport.audit.verdict, 'Score:', data.evidenceReport.audit.score);
             console.log('Mixnet Calls:', data.evidenceReport.telemetrySummary.mixnetRoutedCalls);
             console.log('Clearnet Fallbacks:', data.evidenceReport.telemetrySummary.clearnetFallbackCalls);
             console.log('PQ Attestation Verified:', data.pqAttestationVerified);
+            console.log('Latency Flows:', data.latencyComparisons.length);
+            if (!data.sourceIpComparison.sourceIpChanged) process.exit(1);
+            if (data.latencyComparisons.length < 3) process.exit(1);
+            if (!data.bypassPreventionProofs.unauthorizedHostBlocked) process.exit(1);
+            if (!data.bypassPreventionProofs.disconnectedFailClosedBlocked) process.exit(1);
             if (data.liveBscTestnetResults.chainIdDec !== 97) process.exit(1);
             if (data.evidenceReport.audit.verdict !== 'PASS') process.exit(1);
-            if (data.evidenceReport.telemetrySummary.mixnetRoutedCalls < 3) process.exit(1);
+            if (data.evidenceReport.telemetrySummary.mixnetRoutedCalls < 4) process.exit(1);
             if (data.evidenceReport.telemetrySummary.clearnetFallbackCalls !== 0) process.exit(1);
             if (!data.pqAttestationVerified) process.exit(1);
           "
-      - name: Upload live Nym Mixnet evidence artifact
+      - name: Upload live Nym Mixnet evidence and routing report
         uses: actions/upload-artifact@v4
         with:
           name: live-nym-mixnet-bsc-evidence
-          path: docs/LIVE_NYM_EVIDENCE.json
+          path: |
+            docs/LIVE_NYM_EVIDENCE.json
+            docs/NYM_ROUTING_REPORT.md
