@@ -38,6 +38,8 @@ See the complete 4-part Nym Track Routing Report (including clearnet bootstrap e
 
 ## Private Launch and Payment on BSC Testnet
 
+**Live:** [contract](https://testnet.bscscan.com/address/0xa4b955b62a24dc47122c5633663b1cc30169bedf), [launch](https://testnet.bscscan.com/tx/0x3c0b273bd2512adcec5521dab230c0ce5ba4a63ea2caebff893c0827cc625c35), [policy](https://testnet.bscscan.com/tx/0xe1f74dcd185c2de85b58942254d3d3aa49ebd2cb7392bd550749900905be1c14), [guarded payment](https://testnet.bscscan.com/tx/0x4f530288b74206d1a42fd2a72ea04973bc72361f13e0f038dae962fbd8982c0e). The run made 24 requests through Nym and 0 direct, in light mode. Full record: [`docs/BSC_TESTNET_DEPLOYMENT.json`](./docs/BSC_TESTNET_DEPLOYMENT.json).
+
 `npm run launch:testnet` runs one full agent journey with every request routed through Nym:
 
 1. Creates a test wallet outside this repo on first run and prints only its address. Fund it with test BNB, then run the command again.

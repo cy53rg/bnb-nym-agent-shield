@@ -24,6 +24,23 @@ What leaves the machine, where it goes and which route it takes. Signed measurem
 
 Transactions are signed on the machine. Private keys are never sent.
 
+### Measured on 30 December 2026
+
+One run on BSC Testnet, in light mode: 24 requests through Nym, 0 direct, 0 failed tries. On-chain: [contract](https://testnet.bscscan.com/address/0xa4b955b62a24dc47122c5633663b1cc30169bedf), [launch](https://testnet.bscscan.com/tx/0x3c0b273bd2512adcec5521dab230c0ce5ba4a63ea2caebff893c0827cc625c35), [policy](https://testnet.bscscan.com/tx/0xe1f74dcd185c2de85b58942254d3d3aa49ebd2cb7392bd550749900905be1c14), [guarded payment](https://testnet.bscscan.com/tx/0x4f530288b74206d1a42fd2a72ea04973bc72361f13e0f038dae962fbd8982c0e).
+
+These are the 16 requests made before the payment, covered by the signed evidence in [`BSC_TESTNET_DEPLOYMENT.json`](./BSC_TESTNET_DEPLOYMENT.json). The payment records that evidence's hash on-chain. There is no direct comparison for this run, because the command never connects directly.
+
+| RPC method | Requests | Time through Nym (ms) |
+|---|---:|---:|
+| `eth_chainId` | 2 | 554 to 19,474 (the first request of a session is slowest) |
+| `eth_getBalance` | 1 | 474 |
+| `eth_gasPrice` | 1 | 485 |
+| `eth_estimateGas` | 2 | 899 to 1,846 |
+| `eth_getTransactionCount` | 2 | 484 to 602 |
+| `eth_sendRawTransaction` | 2 | 724 to 3,296 |
+| `eth_getTransactionReceipt` | 5 | 431 to 795 |
+| `eth_getCode` | 1 | 2,726 |
+
 ## Direct exceptions
 
 1. **Loading the page.** The site host sees a visit, as with any website. No wallet address or BNB request is sent to it.
