@@ -20,7 +20,7 @@ const SHOP = '0x4444444444444444444444444444444444444444';
 const ROGUE = '0x5555555555555555555555555555555555555555';
 const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 
-async function harness({ agent = AGENT, checkerAddress = checker.address, value = parseEther('5') } = {}) {
+async function harness({ agent = AGENT, checkerAddress = checker.address, value = parseEther('5'), firstRecipient = SHOP } = {}) {
   const evm = await createEVM();
   const chainId = Number(evm.common.chainId());
   let time = 1_700_000_000n;
@@ -40,7 +40,7 @@ async function harness({ agent = AGENT, checkerAddress = checker.address, value 
     if (r.error) throw Object.assign(new Error(r.error.error), { data: r.data });
     return r.data === '0x' ? undefined : decodeFunctionResult({ abi: c.abi, functionName, data: r.data });
   };
-  const made = await deploy({ abi, bytecode }, [agent, checkerAddress, CAP, DAILY, b32('a')], OWNER, value);
+  const made = await deploy({ abi, bytecode }, [agent, checkerAddress, CAP, DAILY, b32('a'), firstRecipient], OWNER, value);
   if (made.error) throw Object.assign(new Error('deploy'), { data: made.data });
   const vault = made.created;
 
@@ -95,6 +95,7 @@ describe('BnbPrivateAgentVault: no route pass, no payment (real EVM bytecode)', 
     const h = await harness();
     const p = h.payment();
     const pass = await h.sign(p);
+    await h.owner('setAllowedRecipient', ROGUE, true);
     for (const over of [{ amountWei: 1n }, { recipient: ROGUE }, { resourceHash: b32('9') }, { evidenceHash: b32('9') }, { pqCommitment: b32('9') }, { expiresAt: p.expiresAt + 1n }]) {
       await refuses(h.pay({ ...p, ...over }, pass), 'InvalidRoutePass');
     }
@@ -140,6 +141,20 @@ describe('BnbPrivateAgentVault: no route pass, no payment (real EVM bytecode)', 
     for (const who of [OWNER, ROGUE, checker.address]) await refuses(h.pay(p, pass, who), 'Unauthorized');
   });
 
+  it('stops the agent moving money to itself or an unapproved wallet, even with a valid pass', async () => {
+    const h = await harness();
+    const toSelf = h.payment({ recipient: AGENT });
+    const toOther = h.payment({ recipient: ROGUE });
+    await refuses(h.pay(toSelf, await h.sign(toSelf)), 'InvalidAddress');
+    await refuses(h.pay(toOther, await h.sign(toOther)), 'RecipientNotAllowed');
+    await refuses(h.owner('setAllowedRecipient', AGENT, true), 'InvalidAddress');
+    await refuses(harness({ firstRecipient: AGENT }), 'InvalidAddress');
+    // Never the agent, even if the owner opens payments to everyone.
+    await h.owner('setRecipientRestriction', false);
+    await refuses(h.pay(toSelf, await h.sign(toSelf)), 'InvalidAddress');
+    assert.equal(await h.balance(h.vault), parseEther('5'));
+  });
+
   it('refuses setups where the agent would control its own rules', async () => {
     await refuses(harness({ agent: OWNER }), 'AgentCannotControlRules');
     await refuses(harness({ checkerAddress: AGENT }), 'AgentCannotControlRules');
@@ -172,7 +187,7 @@ describe('BnbPrivateAgentVault: no route pass, no payment (real EVM bytecode)', 
     await h.owner('setPaused', true);
     await refuses(h.pay(p, pass), 'VaultPaused');
     await h.owner('setPaused', false);
-    await h.owner('setRecipientRestriction', true);
+    await h.owner('setAllowedRecipient', SHOP, false);
     await refuses(h.pay(p, pass), 'RecipientNotAllowed');
     await h.owner('setAllowedRecipient', SHOP, true);
     await h.owner('setChecker', ROGUE);
@@ -189,9 +204,11 @@ describe('BnbPrivateAgentVault: no route pass, no payment (real EVM bytecode)', 
     const h = await harness();
     const helper = (await h.deploy(all.ReentrantAgent)).created;
     await h.owner('setAgent', helper, b32('a'));
-    const p = h.payment({ recipient: helper });
+    const shop = (await h.deploy(all.CallbackRecipient, [helper])).created;
+    await h.owner('setAllowedRecipient', shop, true);
+    const p = h.payment({ recipient: shop });
     await h.call(all.ReentrantAgent, helper, ROGUE, 'run', [h.vault, p, await h.sign(p, { who: helper })]);
-    assert.equal(await h.balance(helper), p.amountWei, 'paid once');
+    assert.equal(await h.balance(shop), p.amountWei, 'paid once');
     const err = await h.call(all.ReentrantAgent, helper, ROGUE, 'reentryError');
     assert.equal(decodeErrorResult({ abi, data: err }).errorName, 'NonceMismatch');
   });

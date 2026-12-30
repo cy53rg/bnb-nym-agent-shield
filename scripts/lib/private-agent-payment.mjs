@@ -48,7 +48,7 @@ export async function runPrivateAgentPayment({
   const { abi, bytecode } = contract;
   const launchHash = keccak256(encodeDeployData({
     abi, bytecode,
-    args: [agent.address, checker.address, POLICY.maxPerTxWei, POLICY.dailyLimitWei, hybridPublicKeyCommitment(signingKeys)],
+    args: [agent.address, checker.address, POLICY.maxPerTxWei, POLICY.dailyLimitWei, hybridPublicKeyCommitment(signingKeys), recipient],
   }));
   if (state.launchHash && state.launchHash !== launchHash) {
     throw new LaunchError('The contract, wallets or checker changed since this launch began. Start again with --restart.');
@@ -171,7 +171,7 @@ export async function runPrivateAgentPayment({
   const pqKeyCommitment = hybridPublicKeyCommitment(signingKeys);
   const deploy = await send('launchVault', owner, {
     data: encodeDeployData({
-      abi, bytecode, args: [agent.address, checker.address, POLICY.maxPerTxWei, POLICY.dailyLimitWei, pqKeyCommitment],
+      abi, bytecode, args: [agent.address, checker.address, POLICY.maxPerTxWei, POLICY.dailyLimitWei, pqKeyCommitment, recipient],
     }),
     value: POLICY.depositWei,
   });
@@ -214,6 +214,7 @@ export async function runPrivateAgentPayment({
     const checks = {
       paymentWithoutPass: [payCall({}, soon, '0x'), 'InvalidRoutePass'],
       paymentOverLimit: [payCall({ amountWei: POLICY.maxPerTxWei + 1n }, soon, '0x'), 'ExceedsPerTxCap'],
+      unapprovedRecipient: [payCall({ recipient: owner.address }, soon, '0x'), 'RecipientNotAllowed'],
       agentWithdrawal: [encodeFunctionData({ abi, functionName: 'withdraw', args: [agent.address, 1n] }), 'Unauthorized'],
     };
     const refusals = {};

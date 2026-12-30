@@ -16,6 +16,9 @@ interface IERC1271 {
  *         What a pass proves: this approval request arrived through Nym. It does not prove
  *         that the agent's other traffic, or this transaction's broadcast, used Nym.
  *
+ *         The vault pays approved recipients only, and never the agent itself. Otherwise one
+ *         pass could move money to the agent's wallet, where no rule applies.
+ *
  *         The agent wallet needs gas money only. It can never withdraw or change a rule.
  *         The checker can never move funds or raise a limit.
  */
@@ -107,12 +110,16 @@ contract BnbPrivateAgentVault {
         address checker_,
         uint256 maxPerTxWei_,
         uint256 dailyLimitWei_,
-        bytes32 agentPqKeyCommitment_
+        bytes32 agentPqKeyCommitment_,
+        address firstRecipient
     ) payable {
         owner = msg.sender;
         _setAgent(agent_, agentPqKeyCommitment_);
         _setChecker(checker_);
         _setLimits(maxPerTxWei_, dailyLimitWei_);
+        restrictRecipients = true;
+        emit RecipientRestrictionChanged(true);
+        _setRecipient(firstRecipient, true);
         if (msg.value > 0) emit Deposited(msg.sender, msg.value);
     }
 
@@ -149,15 +156,15 @@ contract BnbPrivateAgentVault {
         emit PausedChanged(paused_);
     }
 
+    /// @notice Turning this off lets the agent pay any address, including a second wallet of its
+    ///         own. Leave it on unless the agent is trusted with the full daily limit.
     function setRecipientRestriction(bool restricted) external onlyOwner {
         restrictRecipients = restricted;
         emit RecipientRestrictionChanged(restricted);
     }
 
     function setAllowedRecipient(address recipient, bool allowed) external onlyOwner {
-        if (recipient == address(0)) revert InvalidAddress();
-        allowedRecipients[recipient] = allowed;
-        emit RecipientChanged(recipient, allowed);
+        _setRecipient(recipient, allowed);
     }
 
     // ---------------------------------------------------------------- agent
@@ -166,7 +173,9 @@ contract BnbPrivateAgentVault {
     function pay(Payment calldata p, bytes calldata pass) external returns (bytes32 passHash) {
         if (msg.sender != agent) revert Unauthorized();
         if (paused) revert VaultPaused();
-        if (p.recipient == address(0) || p.recipient == address(this)) revert InvalidAddress();
+        if (p.recipient == address(0) || p.recipient == address(this) || p.recipient == agent) {
+            revert InvalidAddress();
+        }
         if (p.nonce != nonce) revert NonceMismatch(nonce, p.nonce);
         if (p.evidenceHash == bytes32(0) || p.pqCommitment == bytes32(0)) revert MissingEvidence();
         if (restrictRecipients && !allowedRecipients[p.recipient]) revert RecipientNotAllowed(p.recipient);
@@ -259,6 +268,12 @@ contract BnbPrivateAgentVault {
         maxPerTxWei = maxPerTxWei_;
         dailyLimitWei = dailyLimitWei_;
         emit LimitsChanged(maxPerTxWei_, dailyLimitWei_);
+    }
+
+    function _setRecipient(address recipient, bool allowed) private {
+        if (recipient == address(0) || (allowed && recipient == agent)) revert InvalidAddress();
+        allowedRecipients[recipient] = allowed;
+        emit RecipientChanged(recipient, allowed);
     }
 
     function _isCheckerSignature(bytes32 hash, bytes calldata signature) private view returns (bool) {

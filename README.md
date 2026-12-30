@@ -48,7 +48,7 @@ flowchart LR
   V -- pays --> M[Recipient]
 ```
 
-- **The vault holds the money.** The agent's own wallet has gas money only, so it cannot pay around the rules. Only the owner can withdraw, change limits or change the checker.
+- **The vault holds the money.** The agent's own wallet has gas money only, and the vault pays only recipients the owner approved, never the agent itself. So the agent cannot pay around the rules. Only the owner can withdraw, change limits, approve recipients or change the checker.
 - **The checker decides from the connection it sees,** not from what the agent says about itself. It compares the source address with Nym's public list of exit nodes. A forged address header does not help.
 - **A pass covers one exact payment.** Changing the recipient, amount, evidence, vault, chain or agent makes it useless. It lasts ten minutes and works once.
 
@@ -57,14 +57,14 @@ flowchart LR
 1. Creates test wallets outside this repo on first run and prints only the owner's address. Fund it with test BNB, then run the command again.
 2. The owner launches the vault with a deposit and sends the agent gas money.
 3. The agent signs its routing evidence with `Ed25519` and `ML-DSA-65`.
-4. Three `eth_call` simulations confirm that the live vault refuses a payment without a pass, a payment over the limit, and a withdrawal by the agent.
+4. Four `eth_call` simulations confirm that the live vault refuses a payment without a pass, a payment over the limit, a payment to an unapproved recipient, and a withdrawal by the agent.
 5. The agent gets a pass through Nym and the vault pays. The command checks that the on-chain event matches the signed evidence.
 
 Transactions are signed locally and saved before broadcast. If a Nym session drops, a new one resumes the same signed transaction. If the pass expires first, the replacement reuses the same transaction number, so a payment is not sent twice. The command refuses to sign on any chain except BSC Testnet (`97`).
 
 **Slow connection?** Nym's padding traffic can fill a slow uplink until requests time out. `npm run launch:testnet -- --light` turns the padding off. Requests still go through the mixnet, but timing analysis becomes easier. Light mode is never enabled automatically and is recorded in the output file.
 
-**Limits:** amounts and addresses remain public on BNB Chain. A pass proves that the approval request came through Nym, not that all of the agent's traffic did. The owner trusts the checker they choose. The pass signature is classical `secp256k1`; the evidence it commits to is signed with the post-quantum hybrid. The contracts have tests but no outside audit, so use them on testnet only.
+**Limits:** amounts and addresses remain public on BNB Chain. A pass proves that the approval request came through Nym, not that all of the agent's traffic did. The owner trusts the checker they choose. In this demo one command plays both owner and agent, with separate keys. The pass signature is classical `secp256k1`; the evidence it commits to is signed with the post-quantum hybrid. The contracts have tests but no outside audit, so use them on testnet only.
 
 ## Architecture & Key Capabilities
 
@@ -75,7 +75,7 @@ Transactions are signed locally and saved before broadcast. If a Nym session dro
 | **Signed Routing Evidence** | `generateSignedEvidenceReport()` | Emits verifiable JSON proof of live mixnet tunnel state, per-call routing telemetry, zero clearnet leaks, and hybrid PQ co-signatures (`Ed25519+ML-DSA-65`) |
 | **BNB Preflight & x402 Guard** | `src/bnb/preflight.ts`, `src/x402/index.ts` | Live BSC Mainnet (`56`) / Testnet (`97`) account & bytecode preflight, `createBnbX402Challenge`, `verifyBnbX402Payment`, atomic crash-safe `FileReplayStore`, TOCTOU concurrent lock, and cross-resource `memoTag` binding |
 | **Post-Quantum Security** | `src/pq/index.ts`, `cbom.json` | Native NIST FIPS 203 (`X25519+ML-KEM-768` + `AES-256-GCM`) HNDL envelope encryption, hybrid NIST FIPS 204 (`Ed25519+ML-DSA-65`) + zero-dep `WOTS-SHA3-256` fallback, compact 32-byte `X-PQ-Commitment` HTTP headers, and deterministic BNB PQ readiness scoring (`PASS / WARN / FAIL`) |
-| **On-Chain Vault** | `contracts/BnbPrivateAgentVault.sol` | Holds the funds. Pays only with a matching EIP-712 route pass from the owner's checker (key or ERC-1271 contract), within per-payment and sliding 24-hour limits. Optional recipient allowlist, pause, owner-only withdrawal |
+| **On-Chain Vault** | `contracts/BnbPrivateAgentVault.sol` | Holds the funds. Pays only with a matching EIP-712 route pass from the owner's checker (key or ERC-1271 contract), within per-payment and sliding 24-hour limits. Recipient allowlist on from the start, pause, owner-only withdrawal |
 | **Route Checker** | `checker/` | Signs a pass only when the connection comes from a listed Nym exit. Refuses everyone when the list is missing or stale |
 | **8-Tool stdio MCP Server** | `src/mcp/server.ts` | Plug-and-play tools for Claude Desktop, Cursor, and autonomous agent frameworks |
 
@@ -121,7 +121,7 @@ Every security artifact in `bnb-nym-agent-shield` is versioned (`cryptoVersion: 
 
 - **HNDL Defense:** Sensitive agent logs and mixnet routing telemetry are encrypted with hybrid `X25519+ML-KEM-768` + `HKDF-SHA-256` + `AES-256-GCM` with algorithm headers bound via AAD to block downgrade attacks.
 - **Hybrid Attestations Within Transport Budgets:** Full `Ed25519+ML-DSA-65` envelopes (~4.7 KB) are carried in JSON response bodies or detached evidence artifacts, while HTTP headers and `BnbPrivateAgentVault.sol` on-chain calldata carry fixed 32-byte `SHA3-256` commitments (`X-PQ-Commitment`), staying well within 8 KB proxy header ceilings and low EVM gas budgets.
-- **CI Verification:** Automated Node 24 test suite (`47/47` passing, failing loudly if native `ML-KEM-768` or `ML-DSA-65` is missing) verifies fail-closed clearnet blocking, zero-traffic evidence rejection, real RFC 1928 `socks5h://` (`ATYP=0x03`) tunneling, DNS-leak rejection, valid hybrid KEM/DSA round-trips, independent classical and PQ tamper rejection, downgrade rejection, atomic cross-restart replay rejection, InMemoryTransport MCP E2E execution, and **real `@ethereumjs/evm` bytecode execution of `BnbPrivateAgentVault.sol`**, including missing, forged, altered, expired, replayed and wrong-vault passes, a recipient that calls back mid-payment, and every owner function tried by the agent. The full journey test runs the real vault and the real checker together.
+- **CI Verification:** Automated Node 24 test suite (`48/48` passing, failing loudly if native `ML-KEM-768` or `ML-DSA-65` is missing) verifies fail-closed clearnet blocking, zero-traffic evidence rejection, real RFC 1928 `socks5h://` (`ATYP=0x03`) tunneling, DNS-leak rejection, valid hybrid KEM/DSA round-trips, independent classical and PQ tamper rejection, downgrade rejection, atomic cross-restart replay rejection, InMemoryTransport MCP E2E execution, and **real `@ethereumjs/evm` bytecode execution of `BnbPrivateAgentVault.sol`**, including missing, forged, altered, expired, replayed and wrong-vault passes, a recipient that calls back mid-payment, and every owner function tried by the agent. The full journey test runs the real vault and the real checker together.
 
 ## License
 

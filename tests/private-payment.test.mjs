@@ -133,6 +133,7 @@ describe('Private agent payment: real vault, real checker, every request through
     assert.deepEqual(w.sent.map((s) => s.from), [owner.address, owner.address, agent.address]);
     assert.equal(out.refused.paymentWithoutPass, 'InvalidRoutePass');
     assert.equal(out.refused.paymentOverLimit, 'ExceedsPerTxCap');
+    assert.equal(out.refused.unapprovedRecipient, 'RecipientNotAllowed');
     assert.equal(out.refused.agentWithdrawal, 'Unauthorized');
     assert.equal(await w.balance(RECIPIENT), POLICY.paymentWei);
     assert.equal(await w.balance(out.contractAddress), POLICY.depositWei - POLICY.paymentWei);

@@ -225,7 +225,7 @@
       </div>
       <div class="metric">
         <div class="k">EVM &amp; Native PQ Tests</div>
-        <div class="v mint" style="font-size:14.5px;">47 / 47 PASS (@ethereumjs/evm)</div>
+        <div class="v mint" style="font-size:14.5px;">48 / 48 PASS (@ethereumjs/evm)</div>
       </div>
     </div>
   </section>
@@ -362,7 +362,7 @@
     <div class="card">
       <h3 style="margin-top:0;">BnbPrivateAgentVault.sol</h3>
       <p style="color:var(--muted); font-size:13.5px;">
-        The owner deposits BNB and sets the rules. The agent's own wallet holds only gas money, so it cannot pay around the vault.
+        The owner deposits BNB and sets the rules. The agent's own wallet holds only gas money, and the vault pays only recipients the owner approved, never the agent itself.
         The agent can never withdraw, raise a limit or change the checker. The checker can never move funds.
         A pass covers one agent, recipient, amount and payment number, and lasts ten minutes.
         It proves that the approval request came through Nym, not that all of the agent's traffic did.
@@ -370,6 +370,7 @@
       <pre>function pay(Payment calldata p, bytes calldata pass) external;
 // Refused unless ALL of these hold:
 //   the caller is the agent, and the vault is not paused
+//   the owner approved the recipient
 //   amount is within the per-payment and sliding 24-hour limits
 //   the pass is signed by the owner's chosen checker
 //   the pass matches this exact payment and has not expired or been used

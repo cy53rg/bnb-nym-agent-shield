@@ -12,7 +12,7 @@ Closes 15 January 2027, 23:59 UTC. Portal: https://www.hackquest.io/hackathons/B
 
 > An AI agent that uses BNB Chain tells its RPC provider where it is, when it acts and which wallet it controls. Tools can route that traffic through Nym, but the wallet still pays whether or not the agent used it. Privacy stays a promise.
 >
-> Here it is a condition of payment. The owner's money sits in a vault on BNB Chain. To spend it, the agent asks a separate checker for a pass. The checker looks at the connection itself and signs only if it comes from a listed Nym exit node. The vault refuses any payment without a pass for that exact recipient and amount. The agent holds only gas money, so it cannot pay around the rules, and spending limits still apply.
+> Here it is a condition of payment. The owner's money sits in a vault on BNB Chain. To spend it, the agent asks a separate checker for a pass. The checker looks at the connection itself and signs only if it comes from a listed Nym exit node. The vault refuses any payment without a pass for that exact recipient and amount. The agent holds only gas money, and the vault pays only recipients the owner approved, so the agent cannot pay around the rules. Spending limits still apply.
 >
 > You can test this in the browser. The page runs the Nym client itself. Ask the checker through Nym and it approves; open the same link in a normal tab and it refuses. A "Try to bypass Nym" button shows the browser blocking direct requests.
 >
@@ -38,6 +38,7 @@ Closes 15 January 2027, 23:59 UTC. Portal: https://www.hackquest.io/hackathons/B
 - A pass proves that the approval request came through Nym, not that all of the agent's traffic did. Someone running a Nym exit node could get a pass from that machine.
 - The checker is a separate service, but we run this one. A vault owner can choose or run another.
 - The pass signature is not post-quantum. The evidence it commits to is.
+- In the demo, one command plays both owner and agent, with separate keys.
 - The refusals are `eth_call` simulations against the live vault, so they cost no gas.
 - Light mode turns off Nym's padding traffic for slow connections. Requests still use Nym, but timing analysis is easier. It is opt-in and recorded.
 - Requests are slower. The measured figures are in the report.

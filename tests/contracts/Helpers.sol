@@ -3,7 +3,7 @@ pragma solidity ^0.8.28;
 
 import "BnbPrivateAgentVault.sol";
 
-/// Agent and recipient in one: tries to spend the same pass twice from inside the transfer.
+/// An agent that tries to spend the same pass again whenever the recipient calls it back.
 contract ReentrantAgent {
     BnbPrivateAgentVault public vault;
     BnbPrivateAgentVault.Payment private saved;
@@ -17,10 +17,23 @@ contract ReentrantAgent {
         vault_.pay(p, pass);
     }
 
-    receive() external payable {
+    function again() external {
         try vault.pay(saved, savedPass) {} catch (bytes memory e) {
             reentryError = e;
         }
+    }
+}
+
+/// The agent's accomplice: an approved recipient that calls back while being paid.
+contract CallbackRecipient {
+    ReentrantAgent private immutable accomplice;
+
+    constructor(ReentrantAgent accomplice_) {
+        accomplice = accomplice_;
+    }
+
+    receive() external payable {
+        accomplice.again();
     }
 }
 
