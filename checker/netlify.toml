@@ -1,0 +1,8 @@
+# Base directory in Netlify: checker
+[build]
+  publish = "public"
+  command = "echo no build step"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

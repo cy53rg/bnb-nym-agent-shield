@@ -24,6 +24,7 @@
   },
   "files": [
     "dist",
+    "checker",
     "contracts",
     "cbom.json",
     "README.md",
@@ -31,7 +32,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test tests/shield.test.mjs tests/contract.evm.test.mjs tests/private-payment.test.mjs",
+    "test": "npm run build && node --test tests/shield.test.mjs tests/contract.evm.test.mjs tests/private-payment.test.mjs tests/checker.test.mjs",
     "capture:nym": "npm run build && node scripts/capture-live-nym-evidence.mjs",
     "launch:testnet": "npm run build && node scripts/agent-payment-over-nym.mjs",
     "mcp": "node dist/mcp/server.js",

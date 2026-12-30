@@ -513,14 +513,14 @@ export function evaluateBnbPqReadiness(params: {
       severity: 'WARN',
       message: `EOA ${params.target} has nonce=${params.nonce} (>0), meaning its raw secp256k1 public key is permanently exposed on-chain.`,
       recommendation:
-        'Migrate treasury and agent signing authority to an ERC-4337 smart account or BnbPrivateAgentGuard policy vault with key rotation and EIP-7932 agility.',
+        'Migrate treasury and agent signing authority to an ERC-4337 smart account or BnbPrivateAgentVault vault with key rotation and EIP-7932 agility.',
     });
   } else if (!params.isContract && params.nonce === 0) {
     findings.push({
       id: 'EVM_EOA_UNSPENT',
       severity: 'INFO',
       message: `EOA ${params.target} has nonce=0; raw secp256k1 public key is still shielded behind its Keccak-256 address hash.`,
-      recommendation: 'Avoid reusing this EOA once outbound spends begin; route spends via BnbPrivateAgentGuard.',
+      recommendation: 'Avoid reusing this EOA once outbound spends begin; route spends via BnbPrivateAgentVault.',
     });
   }
 
@@ -540,7 +540,7 @@ export function evaluateBnbPqReadiness(params: {
       id: 'NO_PQ_RECEIPT_COMMITMENTS',
       severity: 'WARN',
       message: 'Off-chain payment receipts and routing evidence are not anchored with SHA3-256 / ML-DSA-65 commitments.',
-      recommendation: 'Enable X-PQ-Commitment headers and anchor pqCommitment hashes in BnbPrivateAgentGuard.',
+      recommendation: 'Enable X-PQ-Commitment headers and anchor pqCommitment hashes in BnbPrivateAgentVault.',
     });
   }
 
@@ -567,7 +567,7 @@ export function evaluateBnbPqReadiness(params: {
     findings,
     migrationPath: [
       'Phase 1 (Immediate HNDL): Enforce Nym Mixnet fail-closed RPC routing + X25519+ML-KEM-768 encrypted telemetry logs.',
-      'Phase 2 (2026-2027): Sign x402 receipts and mixnet evidence with hybrid Ed25519+ML-DSA-65 and anchor 32-byte pqCommitment hashes in BnbPrivateAgentGuard.',
+      'Phase 2 (2026-2027): Sign x402 receipts and mixnet evidence with hybrid Ed25519+ML-DSA-65 and anchor 32-byte pqCommitment hashes in BnbPrivateAgentVault.',
       'Phase 3 (2028-2030): Rotate agent signing authority to ERC-4337 / EIP-7932 PQ-agile smart accounts.',
     ],
   };

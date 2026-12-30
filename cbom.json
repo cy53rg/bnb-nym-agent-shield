@@ -22,13 +22,26 @@
           "primitive": "kem",
           "executionEnvironment": "software-plain-ram",
           "nistQuantumSecurityLevel": 3,
-          "cryptoFunctions": ["encapsulate", "decapsulate", "keyagree"]
+          "cryptoFunctions": [
+            "encapsulate",
+            "decapsulate",
+            "keyagree"
+          ]
         }
       },
       "properties": [
-        { "name": "meshfront:standard", "value": "NIST FIPS 203 + RFC 7748 Hybrid" },
-        { "name": "meshfront:usage", "value": "HNDL-resistant envelope encryption for mixnet telemetry and payment audit logs" },
-        { "name": "meshfront:quantumRisk", "value": "LOW" }
+        {
+          "name": "meshfront:standard",
+          "value": "NIST FIPS 203 + RFC 7748 Hybrid"
+        },
+        {
+          "name": "meshfront:usage",
+          "value": "HNDL-resistant envelope encryption for mixnet telemetry and payment audit logs"
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "LOW"
+        }
       ]
     },
     {
@@ -40,13 +53,25 @@
           "primitive": "signature",
           "executionEnvironment": "software-plain-ram",
           "nistQuantumSecurityLevel": 3,
-          "cryptoFunctions": ["sign", "verify"]
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ]
         }
       },
       "properties": [
-        { "name": "meshfront:standard", "value": "NIST FIPS 204 + RFC 8032 Hybrid" },
-        { "name": "meshfront:usage", "value": "Co-signing Nym Mixnet Routing Evidence Reports and x402 settlement receipts" },
-        { "name": "meshfront:quantumRisk", "value": "LOW" }
+        {
+          "name": "meshfront:standard",
+          "value": "NIST FIPS 204 + RFC 8032 Hybrid"
+        },
+        {
+          "name": "meshfront:usage",
+          "value": "Co-signing Nym Mixnet Routing Evidence Reports and x402 settlement receipts"
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "LOW"
+        }
       ]
     },
     {
@@ -58,13 +83,25 @@
           "primitive": "signature",
           "executionEnvironment": "software-plain-ram",
           "nistQuantumSecurityLevel": 3,
-          "cryptoFunctions": ["sign", "verify"]
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ]
         }
       },
       "properties": [
-        { "name": "meshfront:standard", "value": "Hash-based Winternitz One-Time Signature fallback" },
-        { "name": "meshfront:usage", "value": "Zero-dependency PQ fallback when OpenSSL < 3.5" },
-        { "name": "meshfront:quantumRisk", "value": "LOW" }
+        {
+          "name": "meshfront:standard",
+          "value": "Hash-based Winternitz One-Time Signature fallback"
+        },
+        {
+          "name": "meshfront:usage",
+          "value": "Zero-dependency PQ fallback when OpenSSL < 3.5"
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "LOW"
+        }
       ]
     },
     {
@@ -77,12 +114,22 @@
           "parameterSetIdentifier": "256",
           "mode": "gcm",
           "nistQuantumSecurityLevel": 1,
-          "cryptoFunctions": ["encrypt", "decrypt", "tag"]
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt",
+            "tag"
+          ]
         }
       },
       "properties": [
-        { "name": "meshfront:usage", "value": "AEAD payload encryption with AAD-bound suite headers" },
-        { "name": "meshfront:quantumRisk", "value": "LOW" }
+        {
+          "name": "meshfront:usage",
+          "value": "AEAD payload encryption with AAD-bound suite headers"
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "LOW"
+        }
       ]
     },
     {
@@ -94,12 +141,20 @@
           "primitive": "hash",
           "parameterSetIdentifier": "256",
           "nistQuantumSecurityLevel": 1,
-          "cryptoFunctions": ["digest"]
+          "cryptoFunctions": [
+            "digest"
+          ]
         }
       },
       "properties": [
-        { "name": "meshfront:usage", "value": "Compact 32-byte X-PQ-Commitment HTTP headers and BnbPrivateAgentGuard on-chain anchoring" },
-        { "name": "meshfront:quantumRisk", "value": "LOW" }
+        {
+          "name": "meshfront:usage",
+          "value": "Compact 32-byte X-PQ-Commitment HTTP headers and BnbPrivateAgentVault on-chain anchoring"
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "LOW"
+        }
       ]
     },
     {
@@ -110,12 +165,45 @@
         "algorithmProperties": {
           "primitive": "signature",
           "nistQuantumSecurityLevel": 0,
-          "cryptoFunctions": ["verify"]
+          "cryptoFunctions": [
+            "verify"
+          ]
         }
       },
       "properties": [
-        { "name": "meshfront:usage", "value": "Native BNB Chain EOA signing (audited for nonce exposure; migration guided to ERC-4337/EIP-7932)" },
-        { "name": "meshfront:quantumRisk", "value": "HIGH_LONG_TERM_MIGRATE" }
+        {
+          "name": "meshfront:usage",
+          "value": "Native BNB Chain EOA signing (audited for nonce exposure; migration guided to ERC-4337/EIP-7932)"
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "HIGH_LONG_TERM_MIGRATE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "secp256k1 EIP-712 route pass (checker key)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0,
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ]
+        }
+      },
+      "properties": [
+        {
+          "name": "meshfront:usage",
+          "value": "Checker signs a ten-minute, single-use RoutePass verified by BnbPrivateAgentVault. The key holds no funds and is separate from owner and agent keys. ERC-1271 checkers allow a later post-quantum scheme."
+        },
+        {
+          "name": "meshfront:quantumRisk",
+          "value": "MEDIUM_SHORT_LIVED_ROTATABLE"
+        }
       ]
     }
   ]

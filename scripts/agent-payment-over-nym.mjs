@@ -3,7 +3,8 @@
 // npm run launch:testnet -- --restart   start a new deployment with the same wallet
 // npm run launch:testnet -- --light     for slow connections: Nym without padding traffic
 //
-// The test wallet lives outside this repo, holds test coins only, and is never printed.
+// The first wallet is the owner. The agent gets its own key and can only use the vault.
+// The test wallets live outside this repo, hold test coins only, and are never printed.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,13 +13,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { BnbMixnetRpcClient, BnbRpcError, NymMixnetTransport, generateHybridSigningKeys } from '../dist/index.js';
-import { compileGuard } from './lib/compile-guard.mjs';
+import { compileVault } from './lib/compile-vault.mjs';
 import { LaunchError, runPrivateAgentPayment } from './lib/private-agent-payment.mjs';
 
 const DIR = process.env.AGENT_SHIELD_HOME || path.join(os.homedir(), '.bnb-nym-agent-shield');
 const WALLET = path.join(DIR, 'testnet-wallet.json');
-const STATE = path.join(DIR, 'testnet-launch.json');
+const STATE = path.join(DIR, 'vault-launch.json');
 const OUT = new URL('../docs/BSC_TESTNET_DEPLOYMENT.json', import.meta.url);
+const CHECKER = JSON.parse(fs.readFileSync(new URL('../docs/checker.json', import.meta.url), 'utf8'));
 const RPCS = ['https://bsc-testnet-rpc.publicnode.com', 'https://bsc-testnet.drpc.org'];
 const RECIPIENT = process.env.MERCHANT_ADDRESS || '0x0EAa4D0e6776d78DEB6569c05563F45F22c16Db5';
 // Nym's padding traffic can fill a slow uplink until requests time out. Light mode turns it
@@ -39,14 +41,20 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 async function main() {
   if (!fs.existsSync(WALLET)) {
-    writePrivate(WALLET, { network: 'bsc-testnet', privateKey: generatePrivateKey(), signingKeys: generateHybridSigningKeys() });
+    writePrivate(WALLET, { network: 'bsc-testnet', privateKey: generatePrivateKey(), agentPrivateKey: generatePrivateKey(), signingKeys: generateHybridSigningKeys() });
     console.log('Created a new TEST wallet. Use it for test coins only.\n');
     console.log(`  Address: ${privateKeyToAccount(readJson(WALLET).privateKey).address}\n`);
     console.log('Next: send 0.01 or more tBNB (BNB test coins) to that address, then run this command again.');
     return;
   }
   const wallet = readJson(WALLET);
-  const account = privateKeyToAccount(wallet.privateKey);
+  if (!CHECKER.url) throw new LaunchError('docs/checker.json has no checker address yet. See checker/README.md.');
+  if (!wallet.agentPrivateKey) {
+    wallet.agentPrivateKey = generatePrivateKey();
+    writePrivate(WALLET, wallet);
+  }
+  const owner = privateKeyToAccount(wallet.privateKey);
+  const agent = privateKeyToAccount(wallet.agentPrivateKey);
   if (process.argv.includes('--restart') && fs.existsSync(STATE)) {
     fs.renameSync(STATE, `${STATE}.${Date.now()}.old`);
   }
@@ -55,10 +63,10 @@ async function main() {
   const transport = new NymMixnetTransport({
     mode: 'nym-mix-fetch',
     failClosed: true,
-    allowedHosts: RPCS.map((u) => new URL(u).hostname),
+    allowedHosts: [...RPCS, CHECKER.url].map((u) => new URL(u).hostname),
     mixTunnelOpts: { iprAttemptTimeoutMs: 25000, iprMaxAttempts: 4, connectTimeoutMs: 60000, disableCoverTraffic: LIGHT, disablePoissonTraffic: LIGHT },
   });
-  console.log(`Test wallet: ${account.address}`);
+  console.log(`Owner: ${owner.address}\nAgent: ${agent.address}`);
   if (LIGHT) console.log('Light mode: still through Nym, but with weaker protection against timing analysis.');
   console.log('Opening the Nym connection. This can take a minute or two...');
   await Promise.race([
@@ -91,9 +99,11 @@ async function main() {
   const result = await runPrivateAgentPayment({
     transport,
     rpc,
-    account,
+    owner,
+    agent,
+    checker: CHECKER,
     signingKeys: wallet.signingKeys,
-    contract: compileGuard(),
+    contract: compileVault(),
     recipient: RECIPIENT,
     resourceHash: `0x${createHash('sha3-256').update(RESOURCE).digest('hex')}`,
     state,

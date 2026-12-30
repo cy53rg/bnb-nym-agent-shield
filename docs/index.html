@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://validator.nymtech.net wss://*:9001; base-uri 'none'; form-action 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>bnb-nym-agent-shield | Fail-Closed Nym Mixnet &amp; Post-Quantum Agent Guard for BNB Chain</title>
+<title>bnb-nym-agent-shield | Fail-Closed Nym Mixnet &amp; Post-Quantum Agent Vault for BNB Chain</title>
 <style>
   :root {
     --bg: #070b12;
@@ -159,17 +159,16 @@
         <span class="pill gold">BNB Smart Chain (56 / 97)</span>
         <span class="pill cyan">NIST FIPS 203 / 204 PQ</span>
       </div>
-      <h2>Private BNB Chain access for AI agents, or no access at all</h2>
+      <h2>No privacy proof, no payment</h2>
       <p>
-        Routes BNB Smart Chain JSON-RPC calls and HTTP 402 (x402) agent payments through the Nym Mixnet
-        with a fail-closed clearnet leak guard, remote-DNS enforcement (<code>socks5h://</code>),
-        Solidity 0.8.28 commitment vault, and hybrid Post-Quantum (<code>X25519+ML-KEM-768</code> +
-        <code>Ed25519+ML-DSA-65</code>) signed Routing Evidence Reports.
+        A vault on BNB Chain that holds your money and lets an AI agent spend it only when the agent arrives through
+        the Nym mixnet. A separate checker looks at where each request comes from and signs a short-lived pass for
+        that exact payment. Without the pass, the vault refuses to pay.
       </p>
       <div class="nav-links">
         <button class="btn btn-primary" data-tab="nym-tab">Try it live through Nym</button>
         <button class="btn" data-tab="bnb-tab">Check a BNB account</button>
-        <button class="btn" data-tab="contract-tab">See the spending guard</button>
+        <button class="btn" data-tab="contract-tab">See the vault</button>
       </div>
     </div>
     <div class="card">
@@ -192,7 +191,7 @@
         </div>
       </div>
       <p style="font-size:12.5px; color:var(--muted); margin:14px 0 0;">
-        Compact 32-byte <code>SHA3-256</code> commitments anchor off-chain ML-DSA-65 attestations and Nym routing evidence inside <code>BnbPrivateAgentGuard.sol</code> and HTTP headers.
+        Compact 32-byte <code>SHA3-256</code> commitments anchor off-chain ML-DSA-65 attestations and Nym routing evidence inside <code>BnbPrivateAgentVault.sol</code> and HTTP headers.
       </p>
     </div>
   </section>
@@ -226,7 +225,7 @@
       </div>
       <div class="metric">
         <div class="k">EVM &amp; Native PQ Tests</div>
-        <div class="v mint" style="font-size:14.5px;">27 / 27 PASS (@ethereumjs/evm)</div>
+        <div class="v mint" style="font-size:14.5px;">47 / 47 PASS (@ethereumjs/evm)</div>
       </div>
     </div>
   </section>
@@ -235,7 +234,7 @@
     <button class="tab active" data-tab="nym-tab">1. Live Nym Session</button>
     <button class="tab" data-tab="bnb-tab">2. BNB Account Check</button>
     <button class="tab" data-tab="evidence-tab">3. Routing Evidence &amp; x402</button>
-    <button class="tab" data-tab="contract-tab">4. Solidity Guard Vault</button>
+    <button class="tab" data-tab="contract-tab">4. The Vault</button>
     <button class="tab" data-tab="audit-tab">5. Settings Check</button>
   </div>
 
@@ -252,6 +251,10 @@
           <button class="btn btn-primary" id="nymConnect">Connect to Nym</button>
           <button class="btn" id="nymIp" data-needs-nym disabled>Show the address others see</button>
           <button class="btn" id="nymBypass">Try to bypass Nym</button>
+        </div>
+        <div class="nav-links" id="checkerRow" style="margin-top:10px;" hidden>
+          <button class="btn btn-primary" id="checkerAsk" data-needs-nym disabled>Ask the checker through Nym</button>
+          <a class="btn" id="checkerOpen" target="_blank" rel="noopener noreferrer">Open the checker normally</a>
         </div>
         <label class="check-row" style="margin-top:12px;"><input type="checkbox" id="nymLight" /> Light mode for slow connections. Still uses Nym, but without padding traffic, so timing analysis is easier.</label>
         <pre id="nymResult" aria-live="polite">Results appear here.</pre>
@@ -357,28 +360,24 @@
       <div class="nav-links" id="deployLinks"></div>
     </div>
     <div class="card">
-      <h3 style="margin-top:0;">BnbPrivateAgentGuard.sol (Solidity 0.8.28)</h3>
+      <h3 style="margin-top:0;">BnbPrivateAgentVault.sol</h3>
       <p style="color:var(--muted); font-size:13.5px;">
-        Non-custodial spend-cap, true sliding 24-hour rolling spend ledger (<code>rollingSpentLast24h</code>), anti-front-running self-registration (<code>registerPolicy</code>), recipient allowlist, replay-safe nonce, and 32-byte commitment registry.
-        Raw NIST FIPS 204 ML-DSA-65 signatures (3,309 B) stay off-chain to preserve gas efficiency while anchoring
-        <code>bytes32 pqCommitment</code> and <code>bytes32 mixnetEvidenceHash</code> atomically with each agent payment.
+        The owner deposits BNB and sets the rules. The agent's own wallet holds only gas money, so it cannot pay around the vault.
+        The agent can never withdraw, raise a limit or change the checker. The checker can never move funds.
+        A pass covers one agent, recipient, amount and payment number, and lasts ten minutes.
+        It proves that the approval request came through Nym, not that all of the agent's traffic did.
       </p>
-      <pre>function registerPolicy(
-    address owner,
-    uint256 maxPerTxWei,
-    uint256 dailyLimitWei,
-    bool requireMixnetEvidence,
-    bool requirePqCommitment,
-    bytes32 pqPublicKeyCommitment
-) external; // msg.sender == agent (prevents policy front-running)
+      <pre>function pay(Payment calldata p, bytes calldata pass) external;
+// Refused unless ALL of these hold:
+//   the caller is the agent, and the vault is not paused
+//   amount is within the per-payment and sliding 24-hour limits
+//   the pass is signed by the owner's chosen checker
+//   the pass matches this exact payment and has not expired or been used
 
-function executeGuardedPayment(
-    address payable recipient,
-    uint64 expectedNonce,
-    bytes32 pqCommitment,
-    bytes32 mixnetEvidenceHash,
-    bytes32 resourceHash
-) external payable returns (bytes32 receiptId);</pre>
+function withdraw(address payable to, uint256 amountWei) external; // owner only
+function setChecker(address checker) external;                     // owner only
+// A checker can be a contract (ERC-1271), so the signature
+// scheme can move to post-quantum without moving funds.</pre>
     </div>
   </section>
 

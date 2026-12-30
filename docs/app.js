@@ -158,6 +158,28 @@ async function showExitIp() {
   }
 }
 
+let checkerUrl = '';
+async function loadChecker() {
+  const res = await fetch('./checker.json').catch(() => null);
+  const { url } = res?.ok ? await res.json() : {};
+  if (!url?.startsWith('https://')) return;
+  checkerUrl = url;
+  $('checkerOpen').href = url;
+  $('checkerRow').hidden = false;
+}
+
+async function askChecker() {
+  $('nymResult').textContent = 'Asking the checker through Nym...';
+  try {
+    const out = await viaNym('route checker', [checkerUrl], { headers: { accept: 'application/json' } }, (j) => j);
+    $('nymResult').textContent = out.throughNym
+      ? `Approved. The checker saw this request arrive from Nym exit node ${out.nymNodeId}, so an agent here could get a pass and pay.`
+      : 'Refused. The checker did not recognise this route as Nym, so an agent here could not pay.';
+  } catch (err) {
+    $('nymResult').textContent = err.message;
+  }
+}
+
 /** Tries BNB Chain directly over both routes a page has: fetch and WebSocket. */
 async function tryBypass() {
   const t0 = performance.now();
@@ -295,10 +317,9 @@ async function showDeployment() {
     Object.assign(a, { textContent: text, href: url, target: '_blank', rel: 'noopener', className: 'btn' });
     $('deployLinks').append(a);
   };
-  link('Contract', d.contractUrl);
-  link('Policy registered', d.transactions.registerPolicy.url);
-  link('Guarded payment', d.transactions.guardedPayment.url);
-  $('deployText').textContent = `Launched and paid through Nym: ${d.routing.mixnetCalls} requests in the final run, ${d.routing.clearnetCalls} direct. Nym padding traffic: ${d.nymPaddingTraffic}. An over-limit payment was refused (${d.overLimitPayment.refusedWith}).`;
+  link('Vault', d.contractUrl);
+  link('Private payment', d.transactions.payment.url);
+  $('deployText').textContent = `One full run: ${d.routing.mixnetCalls} requests through Nym, ${d.routing.clearnetCalls} direct. Without a pass the live vault refused to pay (${d.refused.paymentWithoutPass}). The checker saw Nym node ${d.checker.passFromNymNode}, signed a pass, and the vault paid. Nym padding traffic: ${d.nymPaddingTraffic}.`;
   $('deployCard').hidden = false;
 }
 
@@ -307,11 +328,13 @@ const on = (id, fn) => $(id).addEventListener('click', (e) => busy(e.currentTarg
 $('nymConnect').addEventListener('click', connectNym);
 on('nymIp', showExitIp);
 on('nymBypass', tryBypass);
+on('checkerAsk', askChecker);
 on('bscRun', runLiveBscPreflight);
 on('auditRun', runPolicyCheck);
 on('evidenceRun', generateEvidence);
 setSession('idle');
 runPolicyCheck();
 showDeployment();
+loadChecker();
 $('nymLight').checked = hash.has('light');
 if (hash.has('nym-route')) connectNym();

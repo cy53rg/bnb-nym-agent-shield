@@ -35,7 +35,7 @@ SLIDES = [
             "Zero clearnet RPC fallback (MixnetLeakBlockedError fail-closed guard)",
             "Remote-DNS enforcement (socks5h://) + strict browser CSP connect-src audit",
             "NIST FIPS 203 (X25519+ML-KEM-768) & FIPS 204 (Ed25519+ML-DSA-65) attestation",
-            "Solidity 0.8.28 BnbPrivateAgentGuard + 8-tool MCP server + live workbench",
+            "Solidity 0.8.28 BnbPrivateAgentVault + 8-tool MCP server + live workbench",
         ],
         "code": [
             "$ bnb-nym-agent-shield audit-privacy --mode nym-mix-fetch",
@@ -75,7 +75,7 @@ SLIDES = [
         ],
         "code": [
             "X-PQ-Commitment:   0x9f3a...e41c (83 bytes << 8,192 B HTTP proxy limit)",
-            "X-Mixnet-Evidence: 0x4b12...7a89 (anchored in BnbPrivateAgentGuard.sol)",
+            "X-Mixnet-Evidence: 0x4b12...7a89 (anchored in BnbPrivateAgentVault.sol)",
             "cbom.json: CycloneDX 1.6 inventory verified in CI",
         ],
         "accent": (243, 186, 47),
@@ -83,7 +83,7 @@ SLIDES = [
     },
     {
         "tag": "LAYER 3 | ON-CHAIN GUARD & HTTP 402 (X402)",
-        "title": "BnbPrivateAgentGuard.sol + Replay-Safe x402",
+        "title": "BnbPrivateAgentVault.sol + Replay-Safe x402",
         "subtitle": "Non-custodial spend caps, rolling 24h limits, TOCTOU lock, and atomic FileReplayStore",
         "bullets": [
             "Solidity 0.8.28 compiled cleanly (well under EIP-170 24 KB limit)",
@@ -92,7 +92,7 @@ SLIDES = [
             "x402 verifier blocks underpayment, cross-resource spoofing, and cross-restart replay",
         ],
         "code": [
-            "executeGuardedPayment(recipient, expectedNonce, pqCommitment, mixnetEvidenceHash, resourceHash)",
+            "pay(payment, routePass)",
             "-> emit AgentPaymentAnchored(receiptId, agent, recipient, amountWei, nonce, ...)",
         ],
         "accent": (36, 209, 159),
