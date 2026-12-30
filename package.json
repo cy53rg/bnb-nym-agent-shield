@@ -32,8 +32,9 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test tests/shield.test.mjs tests/contract.evm.test.mjs tests/private-payment.test.mjs tests/checker.test.mjs",
-    "capture:nym": "npm run build && node scripts/capture-live-nym-evidence.mjs",
+    "test": "npm run build && node --test tests/shield.test.mjs tests/contract.evm.test.mjs tests/private-payment.test.mjs tests/checker.test.mjs tests/routing.test.mjs",
+    "capture:nym": "npm run build && node scripts/measure-routing.mjs",
+    "report:nym": "npm run build && node scripts/measure-routing.mjs report",
     "launch:testnet": "npm run build && node scripts/agent-payment-over-nym.mjs",
     "mcp": "node dist/mcp/server.js",
     "cli": "node dist/cli/index.js",

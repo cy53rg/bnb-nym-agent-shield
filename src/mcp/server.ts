@@ -7,7 +7,7 @@ import {
   NymMixnetTransport,
   NymTransportMode,
 } from '../nym/transport.js';
-import { BnbMixnetRpcClient, BnbNetwork } from '../bnb/preflight.js';
+import { BNB_NETWORKS, BnbMixnetRpcClient, BnbNetwork, BscNetwork } from '../bnb/preflight.js';
 import {
   checkPqPayloadBudget,
   detectPqCapabilities,
@@ -74,9 +74,9 @@ export function createBnbNymMcpServer(options?: {
 
   server.tool(
     'bnb_nym_rpc_call',
-    'Execute a BNB Smart Chain JSON-RPC call strictly through NymMixnetTransport (fail-closed by default).',
+    'Execute a JSON-RPC call on BNB Smart Chain, opBNB or BNB Greenfield strictly through NymMixnetTransport (fail-closed by default).',
     {
-      network: z.enum(['bsc-mainnet', 'bsc-testnet']).default('bsc-testnet'),
+      network: z.enum(BNB_NETWORKS).default('bsc-testnet'),
       method: z.string().min(1),
       params: z.array(z.unknown()).default([]),
       rpcUrl: z.string().url().optional(),
@@ -102,9 +102,9 @@ export function createBnbNymMcpServer(options?: {
 
   server.tool(
     'bnb_preflight_account',
-    'Preflight a BNB Smart Chain address over NymMixnetTransport (chainId, balance, nonce, contract detection, exposed secp256k1 pubkey check).',
+    'Preflight a BNB Smart Chain or opBNB address over NymMixnetTransport (chainId, balance, nonce, contract detection, exposed secp256k1 pubkey check).',
     {
-      network: z.enum(['bsc-mainnet', 'bsc-testnet']).default('bsc-testnet'),
+      network: z.enum(['bsc-mainnet', 'bsc-testnet', 'opbnb-mainnet']).default('bsc-testnet'),
       address: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
       minBalanceWei: z.string().default('0'),
       rpcUrl: z.string().url().optional(),
@@ -124,7 +124,7 @@ export function createBnbNymMcpServer(options?: {
     'bnb_preflight_contract',
     'Verify deployed bytecode at a BNB Smart Chain contract address over NymMixnetTransport.',
     {
-      network: z.enum(['bsc-mainnet', 'bsc-testnet']).default('bsc-testnet'),
+      network: z.enum(['bsc-mainnet', 'bsc-testnet', 'opbnb-mainnet']).default('bsc-testnet'),
       address: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
       rpcUrl: z.string().url().optional(),
     },
@@ -151,7 +151,7 @@ export function createBnbNymMcpServer(options?: {
     },
     async (args) => {
       const challenge = createBnbX402Challenge({
-        network: args.network as BnbNetwork,
+        network: args.network as BscNetwork,
         resource: args.resource,
         recipient: args.recipient,
         amountWei: args.amountWei,

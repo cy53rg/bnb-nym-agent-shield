@@ -11,7 +11,7 @@ import {
   generateHybridSigningKeys,
 } from '../pq/index.js';
 import { createBnbX402Challenge } from '../x402/index.js';
-import { BnbNetwork } from '../bnb/preflight.js';
+import { BscNetwork } from '../bnb/preflight.js';
 
 function printHelp(): void {
   console.log(`bnb-nym-agent-shield CLI v1.0.0
@@ -64,7 +64,7 @@ async function main(): Promise<void> {
       return;
     }
     const chainIdx = args.indexOf('--chain');
-    const chain = (chainIdx >= 0 ? args[chainIdx + 1] : 'bsc-testnet') as BnbNetwork;
+    const chain = (chainIdx >= 0 ? args[chainIdx + 1] : 'bsc-testnet') as BscNetwork;
     const nonceIdx = args.indexOf('--nonce');
     const nonce = nonceIdx >= 0 ? Number.parseInt(args[nonceIdx + 1], 10) : 0;
     const isContract = args.includes('--contract');
@@ -88,7 +88,7 @@ async function main(): Promise<void> {
       return;
     }
     const netIdx = args.indexOf('--network');
-    const network = (netIdx >= 0 ? args[netIdx + 1] : 'bsc-testnet') as BnbNetwork;
+    const network = (netIdx >= 0 ? args[netIdx + 1] : 'bsc-testnet') as BscNetwork;
     console.log(JSON.stringify(createBnbX402Challenge({ network, resource, recipient, amountWei }), null, 2));
     return;
   }
@@ -96,7 +96,7 @@ async function main(): Promise<void> {
   if (cmd === 'evidence-report') {
     const live = args.includes('--live');
     const netIdx = args.indexOf('--network');
-    const network = (netIdx >= 0 ? args[netIdx + 1] : 'bsc-testnet') as BnbNetwork;
+    const network = (netIdx >= 0 ? args[netIdx + 1] : 'bsc-testnet') as BscNetwork;
     const transport = new NymMixnetTransport({
       mode: 'nym-mix-fetch',
       failClosed: true,

@@ -2,55 +2,72 @@ name: Live Nym Mixnet Proof
 
 on:
   workflow_dispatch:
+    inputs:
+      machines:
+        description: Machines to measure from (1 to 16), three sessions each
+        default: "16"
+
+permissions:
+  contents: read
 
 jobs:
-  live-mixnet-bsc-proof:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          MACHINES: ${{ inputs.machines }}
+        run: |
+          [[ "$MACHINES" =~ ^([1-9]|1[0-6])$ ]] || { echo "machines must be 1 to 16"; exit 1; }
+          echo "list=$(seq "$MACHINES" | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  measure:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJson(needs.plan.outputs.list) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install dependencies and build
-        run: |
-          npm install
-          npm run build
-      - name: Capture live BSC Testnet RPC over @nymproject/mix-fetch
-        env:
-          NYM_MODE: nym-mix-fetch
-          NYM_DEBUG: "1"
-        run: |
-          node scripts/capture-live-nym-evidence.mjs
-      - name: Verify live evidence JSON verdict, source IP masking, 4-flow latency, and PQ signature
-        run: |
-          node -e "
-            const fs = require('fs');
-            const data = JSON.parse(fs.readFileSync('docs/LIVE_NYM_EVIDENCE.json', 'utf8'));
-            console.log('Clearnet IP:', data.sourceIpComparison.clearnetSourceIp);
-            console.log('Nym Mixnet Exit IP:', data.sourceIpComparison.nymMixnetExitIp);
-            console.log('Source IP Changed:', data.sourceIpComparison.sourceIpChanged);
-            console.log('Chain ID:', data.liveBscTestnetResults.chainIdDec);
-            console.log('BSC Testnet Block:', data.liveBscTestnetResults.blockNumberDec);
-            console.log('Verdict:', data.evidenceReport.audit.verdict, 'Score:', data.evidenceReport.audit.score);
-            console.log('Mixnet Calls:', data.evidenceReport.telemetrySummary.mixnetRoutedCalls);
-            console.log('Clearnet Fallbacks:', data.evidenceReport.telemetrySummary.clearnetFallbackCalls);
-            console.log('PQ Attestation Verified:', data.pqAttestationVerified);
-            console.log('Latency Flows:', data.latencyComparisons.length);
-            if (!data.sourceIpComparison.sourceIpChanged) process.exit(1);
-            if (data.latencyComparisons.length < 3) process.exit(1);
-            if (!data.bypassPreventionProofs.unauthorizedHostBlocked) process.exit(1);
-            if (!data.bypassPreventionProofs.disconnectedFailClosedBlocked) process.exit(1);
-            if (data.liveBscTestnetResults.chainIdDec !== 97) process.exit(1);
-            if (data.evidenceReport.audit.verdict !== 'PASS') process.exit(1);
-            if (data.evidenceReport.telemetrySummary.mixnetRoutedCalls < 4) process.exit(1);
-            if (data.evidenceReport.telemetrySummary.clearnetFallbackCalls !== 0) process.exit(1);
-            if (!data.pqAttestationVerified) process.exit(1);
-          "
-      - name: Upload live Nym Mixnet evidence and routing report
-        uses: actions/upload-artifact@v4
+      - run: npm ci
+      - run: npm run capture:nym -- --sessions 3
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: live-nym-mixnet-bsc-evidence
+          name: sessions-${{ matrix.machine }}
+          path: routing-sessions
+
+  report:
+    needs: measure
+    if: always() && needs.measure.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sessions-*
+          path: routing-sessions
+      - name: Check every signature and build the report
+        run: npm run report:nym -- routing-sessions
+      - name: Show the report
+        if: always()
+        run: cat docs/NYM_ROUTING_REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: routing-report
           path: |
-            docs/LIVE_NYM_EVIDENCE.json
             docs/NYM_ROUTING_REPORT.md
+            docs/ROUTING_SESSIONS.json
+            docs/ROUTING_SUMMARY.json

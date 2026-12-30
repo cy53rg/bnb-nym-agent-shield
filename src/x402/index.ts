@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BnbMixnetRpcClient, BnbNetwork, isValidEvmAddress } from '../bnb/preflight.js';
+import { BnbMixnetRpcClient, BscNetwork, isValidEvmAddress } from '../bnb/preflight.js';
 import { HybridSigningKeyPair, signHybridAttestation } from '../pq/index.js';
 
 export interface BnbX402Challenge {
   scheme: 'x402-bnb-nym';
   cryptoVersion: '1';
-  network: BnbNetwork;
+  network: BscNetwork;
   chainId: number;
   resource: string;
   recipient: string;
@@ -64,7 +64,7 @@ export class FileReplayStore implements ReplayStore {
 const inFlightVerifications = new Set<string>();
 
 export function createBnbX402Challenge(params: {
-  network: BnbNetwork;
+  network: BscNetwork;
   resource: string;
   recipient: string;
   amountWei: string | bigint;

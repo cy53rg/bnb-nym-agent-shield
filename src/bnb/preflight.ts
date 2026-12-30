@@ -1,6 +1,9 @@
 import { MixnetLeakBlockedError, NymMixnetTransport } from '../nym/transport.js';
 
-export type BnbNetwork = 'bsc-mainnet' | 'bsc-testnet';
+export const BNB_NETWORKS = ['bsc-mainnet', 'bsc-testnet', 'opbnb-mainnet', 'greenfield-mainnet'] as const;
+export type BnbNetwork = (typeof BNB_NETWORKS)[number];
+/** The networks a payment or vault can use. Greenfield is BNB Chain's storage network. */
+export type BscNetwork = 'bsc-mainnet' | 'bsc-testnet';
 
 export const BNB_RPC_DEFAULTS: Record<BnbNetwork, { chainId: number; rpcUrl: string; explorer: string }> = {
   'bsc-mainnet': {
@@ -12,6 +15,16 @@ export const BNB_RPC_DEFAULTS: Record<BnbNetwork, { chainId: number; rpcUrl: str
     chainId: 97,
     rpcUrl: 'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
     explorer: 'https://testnet.bscscan.com',
+  },
+  'opbnb-mainnet': {
+    chainId: 204,
+    rpcUrl: 'https://opbnb-mainnet-rpc.bnbchain.org',
+    explorer: 'https://opbnbscan.com',
+  },
+  'greenfield-mainnet': {
+    chainId: 1017,
+    rpcUrl: 'https://greenfield-chain.bnbchain.org',
+    explorer: 'https://greenfieldscan.com',
   },
 };
 
