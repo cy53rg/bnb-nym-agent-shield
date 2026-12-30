@@ -39,6 +39,10 @@ See the complete 4-part Nym Track Routing Report (including clearnet bootstrap e
 
 ## No Privacy Proof, No Payment
 
+**Live on BSC Testnet:** [vault](https://testnet.bscscan.com/address/0x9d70e2ad9ddd5d3d608760694a6480670338f2db), [launch](https://testnet.bscscan.com/tx/0x92cec25037d61869b3d49a40cae7c9cd67dd8ecdfd5fe3a90f61ec9e1eed5ce7), [agent gas money](https://testnet.bscscan.com/tx/0x6a91c43176162407eda4d89ae2d81264925da8ab95e46042e8d744bb6e180b8b), [private payment](https://testnet.bscscan.com/tx/0x1a06e5661c5c862b8b68b65ef5e7eef9d5f079786d93c637e63d42a81c77829c). The run made 28 requests through Nym and 0 direct, in light mode. Full record: [`docs/BSC_TESTNET_DEPLOYMENT.json`](./docs/BSC_TESTNET_DEPLOYMENT.json).
+
+**Try the checker:** [open it normally](https://meshfront-nym-checker.netlify.app/) and it refuses you. Ask it through Nym from the [live app](https://cy53rg.github.io/bnb-nym-agent-shield/) and it approves.
+
 ```mermaid
 flowchart LR
   O[Owner] -- deposits, sets limits and checker --> V[Vault on BNB Chain]

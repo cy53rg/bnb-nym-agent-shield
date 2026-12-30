@@ -26,6 +26,27 @@ What leaves the machine, where it goes and which route it takes. Signed measurem
 
 Transactions are signed on the machine. Private keys are never sent.
 
+### Measured on 30 December 2026
+
+One run on BSC Testnet, in light mode: 28 requests through Nym, 0 direct, 1 failed try repeated through Nym. On-chain: [vault](https://testnet.bscscan.com/address/0x9d70e2ad9ddd5d3d608760694a6480670338f2db), [launch](https://testnet.bscscan.com/tx/0x92cec25037d61869b3d49a40cae7c9cd67dd8ecdfd5fe3a90f61ec9e1eed5ce7), [agent gas money](https://testnet.bscscan.com/tx/0x6a91c43176162407eda4d89ae2d81264925da8ab95e46042e8d744bb6e180b8b), [private payment](https://testnet.bscscan.com/tx/0x1a06e5661c5c862b8b68b65ef5e7eef9d5f079786d93c637e63d42a81c77829c).
+
+- The checker saw the agent arrive from Nym exit node 3422 and signed the pass.
+- Before that, the live vault refused a payment without a pass, one over the limit, one to an unapproved recipient, and a withdrawal by the agent (`eth_call` simulations).
+
+The 17 successful requests below were made before the evidence was signed, so the signed evidence in [`BSC_TESTNET_DEPLOYMENT.json`](./BSC_TESTNET_DEPLOYMENT.json) covers them. The payment records that evidence's hash on-chain. There is no direct comparison for this run, because the command never connects directly.
+
+| Request | Count | Time through Nym (ms) |
+|---|---:|---:|
+| `eth_chainId` | 2 | 4,207 to 15,730 |
+| Route checker: "am I arriving through Nym?" | 1 | 21,903 |
+| `eth_getBalance` | 1 | 2,254 |
+| `eth_gasPrice` | 1 | 691 |
+| `eth_estimateGas` | 2 | 902 to 4,773 |
+| `eth_getTransactionCount` | 2 | 789 to 881 |
+| `eth_getTransactionReceipt` | 5 | 745 to 4,266 |
+| `eth_sendRawTransaction` | 2 | 2,533 to 4,571 |
+| `eth_getCode` | 1 | 1,867 |
+
 ## Direct exceptions
 
 1. **Loading the page.** The site host sees a visit, as with any website. No wallet address or BNB request is sent to it.
