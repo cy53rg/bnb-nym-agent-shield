@@ -59,7 +59,11 @@ export function installEgressGuard(allow: (host: string, port: number) => boolea
       const ok = !armed || allow(host, port);
       record(host, port, !armed ? 'observed' : ok ? 'allowed' : 'blocked');
       if (!ok) {
-        this.destroy(refusal(host, port));
+        // Nothing is dialled, but the socket is closed one tick later. tls.connect and fetch still
+        // set up the socket after this returns, and closing it now makes tls.connect throw before
+        // fetch listens for errors, which crashes the process on Node 24.
+        (this as { connecting: boolean }).connecting = true; // holds early writes back until the close
+        process.nextTick(() => this.destroy(refusal(host, port)));
         return this;
       }
     }
