@@ -8,9 +8,9 @@ Built by **MeshFrontLab** (`cy53rg`) for the **BNB Chain Privacy Hackathon** (Ny
 
 - **Live app (runs the Nym client in your browser):** https://cy53rg.github.io/bnb-nym-agent-shield/
 - **Routing map (every flow and direct exception):** [`docs/ROUTING_FLOWS.md`](./docs/ROUTING_FLOWS.md)
-- **Nym routing report (four flows timed, source address compared):** [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)
-- **Signed evidence from that session (`Ed25519+ML-DSA-65`):** [`docs/LIVE_NYM_EVIDENCE.json`](./docs/LIVE_NYM_EVIDENCE.json)
-- **Public GitHub Actions run behind the report (29 December 2026):** https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52529228984
+- **Nym routing report (48 sessions, 16 requests timed in each):** [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)
+- **Every session with its signed evidence (`Ed25519+ML-DSA-65`):** [`docs/ROUTING_SESSIONS.json`](./docs/ROUTING_SESSIONS.json)
+- **Public GitHub Actions run behind the report (31 December 2026):** https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/53056660587
 - **Cryptographic Bill of Materials:** [`cbom.json`](./cbom.json) (CycloneDX 1.6)
 - **Vault contract:** [`contracts/BnbPrivateAgentVault.sol`](./contracts/BnbPrivateAgentVault.sol)
 - **Route checker:** [`checker/`](./checker/README.md)
@@ -22,24 +22,32 @@ Autonomous AI agents interacting with BNB Smart Chain (reading balances, simulat
 1. **Clearnet RPC & Metadata Leakage:** Direct JSON-RPC calls expose the agent's IP address, request timing, wallet address graph, and counterparties to clearnet RPC providers and passive network observers. Even when privacy proxies are configured, naive fallback-to-clearnet behavior or local OS DNS resolution (`socks5://` instead of `socks5h://`) silently breaks anonymity.
 2. **Harvest-Now-Decrypt-Later (HNDL) & Quantum Exposure:** Recorded agent telemetry, settlement logs, and EOAs with `nonce > 0` (whose raw secp256k1 public keys are permanently exposed on-chain) face long-term cryptographic compromise, while naive post-quantum migration breaks HTTP 8 KB header and EVM gas budgets.
 
-## Measured Nym Routing (BSC Testnet)
+## Measured Nym Routing
 
-These figures come from one session on 29 December 2026. A larger run of 48 sessions on 30 December [recorded nothing](https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52828793470), because our own connection guard crashed the program on Node 24. The guard is fixed and has a test for it. The large run has not been repeated yet.
+48 separate Nym sessions on 16 GitHub machines, on 31 December 2026 ([public run](https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/53056660587)). Every session is in the report, including the failed ones.
 
-Captured on a clean Ubuntu Node 24 runner via [`.github/workflows/live-nym-proof.yml`](./.github/workflows/live-nym-proof.yml) (public run [`52529228984`](https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52529228984)) routing real `@nymproject/mix-fetch@3.1.2` Sphinx packets over Nym Mainnet IPRs to BNB Smart Chain Testnet (Chain ID `97`, Block `151308545`):
+| Check | Result |
+|---|---:|
+| Sessions connected | 45 of 48 |
+| Requests completed through Nym | 720 of 720 |
+| Accidental direct connections in the 45 connected sessions | 0 |
+| Source address changed | 45 of 45 connected sessions, 44 different exits |
+| Deliberate bypass attempts blocked | 135 of 135 |
+| Separate checker recognised a Nym exit | 45 of 45 |
+| Live vault refused a payment without a pass (simulated calls) | 45 of 45 |
 
-- **Source IP Echo Masking (`api.ipify.org`):** Clearnet `20.169.113.172` -> Live Nym Mixnet Exit `185.254.197.241` (**`sourceIpChanged = true`**)
-- **Privacy Audit Verdict:** `PASS` (`100/100`), `8` mixnet-routed calls, `0` clearnet fallbacks, `1` unauthorized egress attempt hard-blocked (counted by the program itself, not from outside it)
-- **Post-Quantum Attestation:** `Ed25519+ML-DSA-65` verified = `true` (`pqCommitment`: `0xe3dd17f92850e0f86c1efdbdcda676492fde317b1397b4602c43a9a743c79c8c`)
+The three sessions that did not connect picked a Nym exit that timed out. They made no measured requests, and direct connections were not recorded for them. The direct-connection count comes from the program's own guard, not from an outside recording.
 
-| Real Outbound Flow | Clearnet (ms) | Live Nym Mixnet (ms) | Overhead |
-| - | -: | -: | -: |
-| IP Echo (`api.ipify.org`) | 145.5 | 5,285.3 | +5,139.8 ms (36.33x) |
-| BSC Testnet Chain Head (`eth_chainId` + `eth_blockNumber`) | 319.9 | 12,897.7 | +12,577.8 ms (40.32x) |
-| BSC Testnet Account Preflight (`balance` + `nonce` + `code` + `gasPrice`) | 236.7 | 12,299.2 | +12,062.5 ms (51.96x) |
-| BSC Testnet WBNB Contract Read (`eth_call totalSupply`) | 58.9 | 1,231.3 | +1,172.4 ms (20.90x) |
+| Median time | Direct | Through Nym |
+|---|---:|---:|
+| First request to BSC Testnet | 106 ms | 9,641 ms |
+| Later BSC Testnet requests | 85 to 100 ms | 624 to 706 ms |
+| First request to BSC Mainnet | 243 ms | 5,207 ms |
+| Joining Nym, once per session | none | 6,027 ms |
 
-See the complete 4-part Nym Track Routing Report (including clearnet bootstrap exception rationale and bypass-prevention negative proofs) in [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md).
+An earlier run on 30 December [recorded nothing](https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52828793470), because our own connection guard crashed the program on Node 24. That is fixed and has a test.
+
+Full results, including opBNB, Greenfield and every direct exception: [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md).
 
 ## No Nym-Checked Approval, No Payment
 
