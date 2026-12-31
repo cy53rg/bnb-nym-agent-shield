@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
+import tls from 'node:tls';
 import { after, before, describe, it } from 'node:test';
 import { encodeErrorResult, encodeFunctionResult } from 'viem';
 import { BNB_RPC_DEFAULTS, NymMixnetTransport, installEgressGuard, isNymEntry } from '../dist/index.js';
@@ -53,6 +55,33 @@ describe('connection guard', () => {
       guard.remove();
     }
     assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), 'ok');
+  });
+
+  // Closing a TLS socket too early made tls.connect throw and crashed the process on Node 24.
+  it('refuses TLS connections with a normal error, never a crash', async () => {
+    const guard = installEgressGuard();
+    const dial = (open) => new Promise((ok, no) => open(ok).on('error', no));
+    const before = hits;
+    try {
+      guard.arm();
+      await assert.rejects(fetch(`https://localhost:${port}/`), isBlocked);
+      await assert.rejects(dial((ok) => tls.connect({ host: 'localhost', servername: 'localhost', port }, ok)), isBlocked);
+      await assert.rejects(dial((ok) => https.get({ host: 'localhost', port, agent: false }, ok)), isBlocked);
+      await new Promise((ok, no) => {
+        const ws = new WebSocket(`wss://localhost:${port}/`);
+        ws.onerror = ok;
+        ws.onopen = no;
+      });
+      await assert.rejects(dial(() => {
+        const s = net.connect(port, '127.0.0.1');
+        s.write('GET / HTTP/1.0\r\n\r\n'); // written before the refusal arrives
+        return s;
+      }), isBlocked);
+      assert.equal(hits, before, 'nothing reached the server');
+      assert.deepEqual(guard.events().map((e) => e.action), Array(5).fill('blocked'));
+    } finally {
+      guard.remove();
+    }
   });
 
   it('lets an accepted connection through while armed', async () => {

@@ -159,11 +159,11 @@
         <span class="pill gold">BNB Smart Chain (56 / 97)</span>
         <span class="pill cyan">NIST FIPS 203 / 204 PQ</span>
       </div>
-      <h2>No privacy proof, no payment</h2>
+      <h2>No Nym-checked approval, no payment</h2>
       <p>
-        A vault on BNB Chain that holds your money and lets an AI agent spend it only when the agent arrives through
-        the Nym mixnet. A separate checker looks at where each request comes from and signs a short-lived pass for
-        that exact payment. Without the pass, the vault refuses to pay.
+        A vault on BNB Chain that holds your money and lets an AI agent spend it only with a separate checker's
+        approval. The checker signs a short-lived pass for one exact payment, and only when the approval request
+        reaches it from a listed Nym exit. Without the pass, the vault refuses to pay.
       </p>
       <div class="nav-links">
         <button class="btn btn-primary" data-tab="nym-tab">Try it live through Nym</button>
@@ -225,7 +225,7 @@
       </div>
       <div class="metric">
         <div class="k">EVM &amp; Native PQ Tests</div>
-        <div class="v mint" style="font-size:14.5px;">48 / 48 PASS (@ethereumjs/evm)</div>
+        <div class="v mint" style="font-size:14.5px;">60 tests (@ethereumjs/evm)</div>
       </div>
     </div>
   </section>

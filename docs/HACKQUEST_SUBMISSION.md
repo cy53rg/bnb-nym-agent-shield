@@ -6,7 +6,7 @@ Closes 15 January 2027, 23:59 UTC. Portal: https://www.hackquest.io/hackathons/B
 
 **Name:** bnb-nym-agent-shield
 
-**Tagline:** No privacy proof, no payment: a BNB Chain vault that pays only when your AI agent arrives through Nym.
+**Tagline:** An AI agent wallet on BNB Chain that needs a Nym-checked approval for every payment.
 
 **Description:**
 
