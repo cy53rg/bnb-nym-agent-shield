@@ -1,0 +1,273 @@
+{
+  "verdict": "PASS",
+  "broken": [],
+  "from": "2026-12-31T23:39:08.845Z",
+  "to": "2026-12-31T23:41:29.130Z",
+  "runs": [
+    "https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/53056660587"
+  ],
+  "paddingTraffic": "on",
+  "sessions": {
+    "attempted": 48,
+    "connected": 45
+  },
+  "requests": {
+    "throughNym": 720,
+    "failedTries": 0,
+    "flowsCompleted": 720,
+    "flowsAttempted": 720
+  },
+  "directAfterNym": {
+    "accidental": 0,
+    "libraryFallbacks": 0
+  },
+  "sourceAddress": {
+    "compared": 45,
+    "changed": 45
+  },
+  "exits": [
+    "103.82.101.77",
+    "128.127.180.122",
+    "128.127.180.191",
+    "128.127.180.251",
+    "13.140.190.166",
+    "142.91.109.111",
+    "150.251.113.86",
+    "152.53.149.191",
+    "152.53.82.11",
+    "152.53.95.239",
+    "156.244.31.202",
+    "157.173.25.245",
+    "167.254.242.198",
+    "180.131.145.17",
+    "185.100.84.185",
+    "185.100.84.202",
+    "185.246.188.204",
+    "185.254.197.121",
+    "185.254.197.240",
+    "185.46.70.129",
+    "194.29.186.163",
+    "203.96.177.107",
+    "213.210.21.107",
+    "213.210.21.112",
+    "216.230.233.126",
+    "23.137.255.202",
+    "57.129.203.159",
+    "57.131.24.48",
+    "57.131.28.186",
+    "77.37.124.168",
+    "77.90.35.20",
+    "84.247.170.158",
+    "85.121.50.221",
+    "85.155.176.78",
+    "85.17.116.108",
+    "85.17.179.240",
+    "85.17.180.119",
+    "89.149.242.48",
+    "89.36.161.232",
+    "91.226.227.193",
+    "91.226.227.215",
+    "91.226.227.50",
+    "93.127.214.16",
+    "94.72.102.161"
+  ],
+  "checker": {
+    "asked": 45,
+    "saidNym": 45,
+    "nymNodes": 44,
+    "askedDirectly": 45,
+    "refusedDirect": 45
+  },
+  "vault": {
+    "asked": 45,
+    "refusedWithoutPass": 45
+  },
+  "bypass": {
+    "tried": 135,
+    "blocked": 135
+  },
+  "joinMedianMs": 6027,
+  "signatures": {
+    "valid": 45,
+    "total": 45
+  },
+  "nymEntryPoints": 41,
+  "flows": [
+    {
+      "id": "echo",
+      "label": "Source address echo",
+      "method": "HTTPS GET",
+      "destination": "api.ipify.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 121,
+      "nymMedianMs": 5628,
+      "nymP90Ms": 7745
+    },
+    {
+      "id": "checker",
+      "label": "Route checker: \"am I arriving through Nym?\"",
+      "method": "HTTPS GET",
+      "destination": "meshfront-nym-checker.netlify.app",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 162,
+      "nymMedianMs": 5290,
+      "nymP90Ms": 7425
+    },
+    {
+      "id": "testnetChain",
+      "label": "BSC Testnet: network check",
+      "method": "eth_chainId",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 106,
+      "nymMedianMs": 9641,
+      "nymP90Ms": 13015
+    },
+    {
+      "id": "testnetGas",
+      "label": "BSC Testnet: gas price",
+      "method": "eth_gasPrice",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 100,
+      "nymMedianMs": 624,
+      "nymP90Ms": 872
+    },
+    {
+      "id": "agentBalance",
+      "label": "BSC Testnet: agent balance",
+      "method": "eth_getBalance",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 87,
+      "nymMedianMs": 687,
+      "nymP90Ms": 948
+    },
+    {
+      "id": "agentNonce",
+      "label": "BSC Testnet: agent transaction count",
+      "method": "eth_getTransactionCount",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 85,
+      "nymMedianMs": 637,
+      "nymP90Ms": 882
+    },
+    {
+      "id": "receipt",
+      "label": "BSC Testnet: receipt of the live private payment",
+      "method": "eth_getTransactionReceipt",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 91,
+      "nymMedianMs": 665,
+      "nymP90Ms": 874
+    },
+    {
+      "id": "vaultNonce",
+      "label": "BSC Testnet: vault payment counter",
+      "method": "eth_call",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 87,
+      "nymMedianMs": 681,
+      "nymP90Ms": 896
+    },
+    {
+      "id": "refusal",
+      "label": "BSC Testnet: vault refuses a payment without a pass",
+      "method": "eth_call",
+      "destination": "bsc-testnet-rpc.publicnode.com",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 88,
+      "nymMedianMs": 706,
+      "nymP90Ms": 982
+    },
+    {
+      "id": "mainnetChain",
+      "label": "BSC Mainnet: network check",
+      "method": "eth_chainId",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 243,
+      "nymMedianMs": 5207,
+      "nymP90Ms": 7393
+    },
+    {
+      "id": "mainnetHead",
+      "label": "BSC Mainnet: latest block",
+      "method": "eth_blockNumber",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 56,
+      "nymMedianMs": 666,
+      "nymP90Ms": 929
+    },
+    {
+      "id": "mainnetWbnb",
+      "label": "BSC Mainnet: WBNB contract read",
+      "method": "eth_call",
+      "destination": "bsc-dataseed.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 56,
+      "nymMedianMs": 637,
+      "nymP90Ms": 938
+    },
+    {
+      "id": "opbnbChain",
+      "label": "opBNB: network check",
+      "method": "eth_chainId",
+      "destination": "opbnb-mainnet-rpc.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 257,
+      "nymMedianMs": 5471,
+      "nymP90Ms": 8613
+    },
+    {
+      "id": "opbnbHead",
+      "label": "opBNB: latest block",
+      "method": "eth_blockNumber",
+      "destination": "opbnb-mainnet-rpc.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 60,
+      "nymMedianMs": 775,
+      "nymP90Ms": 1048
+    },
+    {
+      "id": "greenfieldChain",
+      "label": "Greenfield: network check",
+      "method": "eth_chainId",
+      "destination": "greenfield-chain.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 252,
+      "nymMedianMs": 5123,
+      "nymP90Ms": 7034
+    },
+    {
+      "id": "greenfieldHead",
+      "label": "Greenfield: latest block",
+      "method": "eth_blockNumber",
+      "destination": "greenfield-chain.bnbchain.org",
+      "completed": 45,
+      "attempted": 45,
+      "directMedianMs": 59,
+      "nymMedianMs": 635,
+      "nymP90Ms": 923
+    }
+  ]
+}

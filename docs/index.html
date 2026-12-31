@@ -199,29 +199,29 @@
   <section class="card" style="margin-top:20px; border-color: rgba(36, 209, 159, 0.45);">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
       <div>
-        <span class="pill">VERIFIED LIVE NYM MIXNET PROOF</span>
-        <h3 style="margin:8px 0 2px; font-size:18px;">Live BSC Testnet Traffic Over @nymproject/mix-fetch (GitHub Actions Run #52529228984)</h3>
-        <div style="font-size:12.5px; color:var(--muted);">Captured 2026-12-29T13:20:22Z on Chain ID 97 (Block 151308545) | 8 Mixnet Calls | 0 Clearnet Fallbacks | Ed25519+ML-DSA-65 Verified</div>
+        <span class="pill">MEASURED NYM ROUTING</span>
+        <h3 style="margin:8px 0 2px; font-size:18px;">48 Nym sessions, measured in public</h3>
+        <div style="font-size:12.5px; color:var(--muted);">31 December 2026. 45 sessions connected. Three picked a Nym exit that timed out, and are counted as failures.</div>
       </div>
       <div class="nav-links">
         <a class="btn btn-primary" href="https://github.com/cy53rg/bnb-nym-agent-shield/blob/main/docs/NYM_ROUTING_REPORT.md" target="_blank" rel="noopener">Signed Measurements</a>
         <a class="btn" href="https://github.com/cy53rg/bnb-nym-agent-shield/blob/main/docs/ROUTING_FLOWS.md" target="_blank" rel="noopener">Every Flow and Exception</a>
-        <a class="btn" href="./LIVE_NYM_EVIDENCE.json" target="_blank" rel="noopener">Signed Evidence JSON</a>
-        <a class="btn" href="https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/52529228984" target="_blank" rel="noopener">Public CI Log</a>
+        <a class="btn" href="./ROUTING_SESSIONS.json" target="_blank" rel="noopener">Signed Evidence JSON</a>
+        <a class="btn" href="https://github.com/cy53rg/bnb-nym-agent-shield/actions/runs/53056660587" target="_blank" rel="noopener">Public CI Log</a>
       </div>
     </div>
     <div class="metrics" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
       <div class="metric">
-        <div class="k">Source IP Masking (api.ipify.org)</div>
-        <div class="v mint" style="font-size:14.5px;">20.169.113.172 -&gt; 185.254.197.241</div>
+        <div class="k">Requests completed through Nym</div>
+        <div class="v mint" style="font-size:14.5px;">720 of 720</div>
       </div>
       <div class="metric">
-        <div class="k">WBNB eth_call (Clearnet vs Nym)</div>
-        <div class="v gold" style="font-size:14.5px;">58.9 ms vs 1,231.3 ms (20.9x)</div>
+        <div class="k">Deliberate bypass attempts blocked</div>
+        <div class="v gold" style="font-size:14.5px;">135 of 135</div>
       </div>
       <div class="metric">
-        <div class="k">BSC Chain Head (Clearnet vs Nym)</div>
-        <div class="v" style="font-size:14.5px;">319.9 ms vs 12,897.7 ms</div>
+        <div class="k">BSC Testnet gas price, direct and Nym</div>
+        <div class="v" style="font-size:14.5px;">100 ms and 624 ms (median)</div>
       </div>
       <div class="metric">
         <div class="k">EVM &amp; Native PQ Tests</div>
