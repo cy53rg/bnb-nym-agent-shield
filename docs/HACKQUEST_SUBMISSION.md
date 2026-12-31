@@ -56,6 +56,6 @@ Before recording: close other tabs and downloads, open the app, tick **Light mod
 | 0:42 | Press **Try to bypass Nym** | "Software can quietly fall back to a direct connection. Here I force one, two different ways, and the browser blocks both." |
 | 0:56 | Tab 4 | "The money sits in this vault on BNB Chain. The agent holds only gas. No pass, no payment, and it can never change its own limits." |
 | 1:10 | Open **Private payment** | "This is a real test payment. The vault refused it without a pass, then paid once the checker approved the route." |
-| 1:22 | GitHub, routing report | "Every request and every exception is listed here. It's open source, from MeshFrontLab. No privacy proof, no payment." |
+| 1:22 | GitHub, routing report | "Every request and every exception is listed here. It's open source, from MeshFrontLab. No Nym-checked approval, no payment." |
 
 If a request is still loading, keep talking and wait. Do not cut to a fake result.
