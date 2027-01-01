@@ -22,7 +22,7 @@ Closes 15 January 2027, 23:59 UTC. Portal: https://www.hackquest.io/hackathons/B
 1. Code: https://github.com/cy53rg/bnb-nym-agent-shield
 2. App: https://cy53rg.github.io/bnb-nym-agent-shield/
 3. X post: https://x.com/O_optiq/status/2137913954877984978
-4. Video: *(paste after recording)*
+4. Video: https://cy53rg.github.io/bnb-nym-agent-shield/demo.mp4
 
 ## How it meets the Nym judging points
 
@@ -44,18 +44,6 @@ Closes 15 January 2027, 23:59 UTC. Portal: https://www.hackquest.io/hackathons/B
 - Requests are slower. The measured figures are in the report.
 - The contract has tests but no outside audit.
 
-## Video script (about 90 seconds)
+## Video
 
-Before recording: close other tabs and downloads, open the app, tick **Light mode**, and press **Connect to Nym**. Start recording once it says CONNECTED, because joining can take a minute.
-
-| Time | Show | Say |
-|---|---|---|
-| 0:00 | Top of the page | "Would you give an AI agent your wallet? On BNB Chain, every request it makes can reveal where it is and what it owns. So we made privacy a condition of payment." |
-| 0:14 | Tab 1, press **Open the checker normally** | "This checker looks at where a request comes from. I open it normally, and it refuses." |
-| 0:26 | Press **Ask the checker through Nym** | "Now the same checker, through the Nym mixnet running inside this page. Approved. It names the Nym exit it saw." |
-| 0:42 | Press **Try to bypass Nym** | "Software can quietly fall back to a direct connection. Here I force one, two different ways, and the browser blocks both." |
-| 0:56 | Tab 4 | "The money sits in this vault on BNB Chain. The agent holds only gas. No pass, no payment, and it can never change its own limits." |
-| 1:10 | Open **Private payment** | "This is a real test payment. The vault refused it without a pass, then paid once the checker approved the route." |
-| 1:22 | GitHub, routing report | "Every request and every exception is listed here. It's open source, from MeshFrontLab. No Nym-checked approval, no payment." |
-
-If a request is still loading, keep talking and wait. Do not cut to a fake result.
+[`demo.mp4`](./demo.mp4), 1 minute 38 seconds, with captions on screen and no voice. App, checker, explorer and GitHub shots were recorded on 1 January 2027. Waiting time is sped up and labelled. The vault refusal is a simulated call, the payment shown is from 30 December 2026, and the request counts come from our own program.

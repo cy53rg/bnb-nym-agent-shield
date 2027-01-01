@@ -7,6 +7,7 @@ The pass covers the approval request. It does not prove that the payment itself,
 Built by **MeshFrontLab** (`cy53rg`) for the **BNB Chain Privacy Hackathon** (Nym Track: *Network Privacy for Wallets, Apps and Agents*).
 
 - **Live app (runs the Nym client in your browser):** https://cy53rg.github.io/bnb-nym-agent-shield/
+- **Demo video (1 min 38 s, captions only):** https://cy53rg.github.io/bnb-nym-agent-shield/demo.mp4
 - **Routing map (every flow and direct exception):** [`docs/ROUTING_FLOWS.md`](./docs/ROUTING_FLOWS.md)
 - **Nym routing report (48 sessions, 16 requests timed in each):** [`docs/NYM_ROUTING_REPORT.md`](./docs/NYM_ROUTING_REPORT.md)
 - **Every session with its signed evidence (`Ed25519+ML-DSA-65`):** [`docs/ROUTING_SESSIONS.json`](./docs/ROUTING_SESSIONS.json)
